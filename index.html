@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Daily Tasks</title>
+<style>
+  :root {
+    --bg: #f5f6fa; --card: #ffffff; --text: #1f2330; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #4f46e5; --accent-soft: #eef2ff; --done: #9ca3af;
+    --danger: #dc2626; --ok: #16a34a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12141c; --card: #1c1f2b; --text: #e8eaf0; --muted: #9aa1b2;
+      --line: #2c3040; --accent: #818cf8; --accent-soft: #262a45; --done: #6b7280;
+      --danger: #f87171; --ok: #4ade80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .streak { font-size: .9rem; color: var(--muted); white-space: nowrap; }
+  .datebar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 16px 0; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px;
+  }
+  .datebar button { min-width: 40px; }
+  .datebar .label { text-align: center; }
+  .datebar .label strong { display: block; }
+  .datebar .label small { color: var(--muted); }
+  button {
+    font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .progress { margin: 0 0 18px; }
+  .progress .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .progress .fill { height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+  .progress .text { font-size: .9rem; color: var(--muted); margin-top: 6px; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin-bottom: 16px;
+  }
+  section h2 { font-size: 1rem; margin: 0 0 4px; }
+  section p.hint { margin: 0 0 10px; color: var(--muted); font-size: .85rem; }
+  form { display: flex; gap: 8px; margin-top: 10px; }
+  input[type=text] {
+    flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  input[type=text]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex; align-items: center; gap: 10px; padding: 8px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  li:last-child { border-bottom: 0; }
+  li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  li .title { flex: 1; word-break: break-word; cursor: pointer; }
+  li.done .title { text-decoration: line-through; color: var(--done); }
+  li .del {
+    border: 0; background: none; color: var(--muted); padding: 2px 6px; font-size: 1.1rem;
+  }
+  li .del:hover { color: var(--danger); }
+  .empty { color: var(--muted); font-size: .9rem; padding: 6px 4px; }
+  .celebrate { text-align: center; color: var(--ok); font-weight: 600; margin: -6px 0 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>My Daily Tasks</h1>
+    <span class="streak" id="streak"></span>
+  </header>
+
+  <div class="datebar">
+    <button id="prev" aria-label="Previous day">&larr;</button>
+    <div class="label">
+      <strong id="dateTitle"></strong>
+      <small id="dateSub"></small>
+    </div>
+    <button id="next" aria-label="Next day">&rarr;</button>
+  </div>
+
+  <div class="progress">
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="text" id="progressText"></div>
+  </div>
+  <div class="celebrate" id="celebrate" hidden>All done for the day! 🎉</div>
+
+  <section>
+    <h2>Every day</h2>
+    <p class="hint">Habits that repeat daily — they reset every morning.</p>
+    <ul id="routineList"></ul>
+    <form id="routineForm">
+      <input type="text" id="routineInput" placeholder="e.g. Drink 8 glasses of water" maxlength="120">
+      <button class="primary" type="submit">Add</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Just for this day</h2>
+    <p class="hint">One-time tasks for the date shown above.</p>
+    <ul id="taskList"></ul>
+    <form id="taskForm">
+      <input type="text" id="taskInput" placeholder="e.g. Pay electricity bill" maxlength="120">
+      <button class="primary" type="submit">Add</button>
+    </form>
+  </section>
+
+  <div style="text-align:center">
+    <button id="todayBtn">Go to today</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  const KEY = "mydailytasks.v1";
+
+  // ---------- storage ----------
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && d.routines && d.tasks && d.routineDone) return d;
+    } catch (e) {}
+    return { routines: [], tasks: {}, routineDone: {} };
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  // ---------- dates ----------
+  function keyOf(d) {
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"),
+          day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+  function fromKey(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }
+  function addDays(k, n) { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); }
+  const todayKey = () => keyOf(new Date());
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  let data = load();
+  let current = todayKey();
+
+  // A routine applies to a day if it existed on that day (and wasn't removed before it).
+  function routinesFor(k) {
+    return data.routines.filter(r => r.from <= k && (!r.until || k < r.until));
+  }
+
+  // ---------- rendering ----------
+  const $ = id => document.getElementById(id);
+
+  function item(title, done, onToggle, onDelete) {
+    const li = document.createElement("li");
+    if (done) li.className = "done";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = done; cb.onchange = onToggle;
+    const span = document.createElement("span");
+    span.className = "title"; span.textContent = title; span.onclick = onToggle;
+    const del = document.createElement("button");
+    del.className = "del"; del.textContent = "×"; del.title = "Delete"; del.onclick = onDelete;
+    li.append(cb, span, del);
+    return li;
+  }
+
+  function streak() {
+    // consecutive days (ending today, or yesterday if today isn't finished) with everything done
+    let k = todayKey(), count = 0;
+    if (!allDone(k)) k = addDays(k, -1);
+    while (allDone(k)) { count++; k = addDays(k, -1); }
+    return count;
+  }
+  function allDone(k) {
+    const rs = routinesFor(k), ts = data.tasks[k] || [], dn = data.routineDone[k] || [];
+    const total = rs.length + ts.length;
+    if (!total) return false;
+    return rs.every(r => dn.includes(r.id)) && ts.every(t => t.done);
+  }
+
+  function render() {
+    const d = fromKey(current), t = todayKey();
+    $("dateTitle").textContent = d.toLocaleDateString(undefined, { weekday: "long" });
+    $("dateSub").textContent =
+      (current === t ? "Today · " : current === addDays(t, -1) ? "Yesterday · " :
+       current === addDays(t, 1) ? "Tomorrow · " : "") +
+      d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    $("todayBtn").hidden = current === t;
+
+    const rs = routinesFor(current);
+    const dn = data.routineDone[current] || [];
+    const rl = $("routineList"); rl.innerHTML = "";
+    if (!rs.length) rl.innerHTML = '<li class="empty">No daily habits yet.</li>';
+    rs.forEach(r => rl.append(item(r.title, dn.includes(r.id),
+      () => toggleRoutine(r.id),
+      () => removeRoutine(r))));
+
+    const ts = data.tasks[current] || [];
+    const tl = $("taskList"); tl.innerHTML = "";
+    if (!ts.length) tl.innerHTML = '<li class="empty">Nothing extra planned.</li>';
+    ts.forEach(task => tl.append(item(task.title, task.done,
+      () => { task.done = !task.done; save(); render(); },
+      () => { data.tasks[current] = ts.filter(x => x !== task); save(); render(); })));
+
+    const total = rs.length + ts.length;
+    const done = rs.filter(r => dn.includes(r.id)).length + ts.filter(x => x.done).length;
+    $("fill").style.width = total ? (done / total * 100) + "%" : "0";
+    $("progressText").textContent = total ? `${done} of ${total} done` : "Add a task to get started";
+    $("celebrate").hidden = !(total && done === total);
+
+    const s = streak();
+    $("streak").textContent = s ? `🔥 ${s}-day streak` : "";
+  }
+
+  // ---------- actions ----------
+  function toggleRoutine(id) {
+    const arr = data.routineDone[current] || (data.routineDone[current] = []);
+    const i = arr.indexOf(id);
+    i >= 0 ? arr.splice(i, 1) : arr.push(id);
+    save(); render();
+  }
+  function removeRoutine(r) {
+    if (!confirm(`Stop "${r.title}" from repeating? Past days keep their history.`)) return;
+    if (current <= r.from) data.routines = data.routines.filter(x => x !== r);
+    else r.until = current;
+    save(); render();
+  }
+
+  $("routineForm").onsubmit = e => {
+    e.preventDefault();
+    const v = $("routineInput").value.trim(); if (!v) return;
+    data.routines.push({ id: uid(), title: v, from: current < todayKey() ? current : todayKey() });
+    $("routineInput").value = ""; save(); render();
+  };
+  $("taskForm").onsubmit = e => {
+    e.preventDefault();
+    const v = $("taskInput").value.trim(); if (!v) return;
+    (data.tasks[current] || (data.tasks[current] = [])).push({ id: uid(), title: v, done: false });
+    $("taskInput").value = ""; save(); render();
+  };
+  $("prev").onclick = () => { current = addDays(current, -1); render(); };
+  $("next").onclick = () => { current = addDays(current, 1); render(); };
+  $("todayBtn").onclick = () => { current = todayKey(); render(); };
+
+  // refresh when the day rolls over while the app is open
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
