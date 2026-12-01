@@ -1,6 +1,6 @@
 # Aysa: requirements
 
-Aysa is a personal health and work assistant for one person's Android phone. It watches over water, sleep, phone use, medicine, meals, steps, mood and work, and reminds and guides at the right moment. All data stays on the phone.
+Aysa is a personal health, money and work assistant for one person's Android phone. It watches over water, sleep, phone use, expenses, medicine, meals, steps, mood and work, and reminds and guides at the right moment. All data stays on the phone.
 
 - **Platform:** Android only, installed as an APK (no Play Store needed)
 - **Tech:** React Native + Expo (TypeScript), Expo development build, small Kotlin modules where Android APIs need them
@@ -83,6 +83,42 @@ Every app gets one of three modes, chosen by the user from a list of apps with t
 - Your own habits that repeat every day (e.g. "Morning walk", "Read 10 pages")
 - 🔥 streak per habit; a missed day simply restarts the streak, no shaming
 
+## Money
+
+Payments are made by UPI (GPay, PhonePe, Paytm), cash, debit/credit card and net banking. Currency: ₹ (INR).
+
+### Getting expenses in
+- **Auto-add from bank SMS**: Aysa reads bank and UPI debit/credit SMS on the phone (never sent anywhere), pulls out amount, merchant, payment method and date, and asks only to confirm the category. Learns categories from past choices (e.g. Swiggy → Food).
+- Duplicate protection: the same payment from SMS and manual entry is merged
+- **Quick manual add** for cash: amount → category → done in about 3 seconds
+- Optional bill photo kept with an expense
+- Needs Android SMS permission (fine for a personal APK; the Play Store restricts it)
+
+### Core
+- Expenses and income: amount, category, note, date, payment method (UPI / cash / card / net banking)
+- Categories: Food, Groceries, Travel, Bills, Shopping, Health, Rent, Fuel, Entertainment, Other, plus custom ones
+- Monthly budget, overall and per category
+- Budget alerts, e.g. "80% of Food budget used, 10 days left"
+- Today and month summary: spent, earned, budget left
+- Charts: spending by category; this month vs last month
+- Search and filter (e.g. "Swiggy this month"); export to Excel/CSV
+
+### Bills and subscriptions
+- Rent, electricity, phone recharge, EMI, credit card due dates with reminders
+- Subscriptions (Netflix, Spotify…) with monthly total and "renews tomorrow" alert
+
+### Savings goals
+- e.g. "New phone ₹30,000 by March", with progress and how much to save per month
+
+### Lend and borrow
+- Who owes you and whom you owe, with amounts, dates and a reminder to settle
+
+### Money in the assistant
+- Today screen card: "Spent today ₹450 · Budget left ₹8,200"
+- Tips such as "Food delivery ₹3,200 this month, ₹900 more than last month"
+- Today's spending in the night report; patterns across health and money (e.g. less sleep → more food orders)
+- Protected by the app lock
+
 ## Assistant
 - Morning plan: last night's sleep, today's tasks, water goal, medicine times
 - Night report: water, sleep, steps, screen time, mood, plus one tip for tomorrow
@@ -116,9 +152,11 @@ Every app gets one of three modes, chosen by the user from a list of apps with t
 | 1 | App base, Today dashboard, water tracking and smart reminders, settings, welcome setup | ✅ Done |
 | 2 | Screen time + sleep guess (Usage access), restart-proof reminders, battery check | Next |
 | 3 | Per-app blocking (strict/gentle/free), eye rest, "phone down" challenges, app lock, emergency contact, "Is everything working?" screen | |
-| 4 | Medicine and refills, doctor visits, meals, steps, weight | |
-| 5 | Work and personal tasks, daily habits and streaks, focus timer, mood | |
-| 6 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
+| 4 | 💰 Money core: bank SMS auto-add, manual add, categories, budgets and alerts, charts, search, export | |
+| 5 | 💰 Bills and subscriptions, savings goals, lend and borrow | |
+| 6 | Medicine and refills, doctor visits, meals, steps, weight | |
+| 7 | Work and personal tasks, daily habits and streaks, focus timer, mood | |
+| 8 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
 
 ## Later (optional)
 
