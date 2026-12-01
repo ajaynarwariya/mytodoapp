@@ -3,8 +3,10 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { rescheduleBedtime, rescheduleWater } from './notifications';
+import { importBankSms } from './money/sync';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
+import { useMoney } from '../store/useMoney';
 
 /** Not persisted: when the next water reminder will fire. */
 export const useNextReminder = create<{ next: Date | null; set: (d: Date | null) => void }>((set) => ({
@@ -12,11 +14,18 @@ export const useNextReminder = create<{ next: Date | null; set: (d: Date | null)
   set: (next) => set({ next }),
 }));
 
-/** True once saved data has been loaded from the phone. */
+/** True once saved data (health and money) has been loaded from the phone. */
 export function useHydrated() {
   return useSyncExternalStore(
-    (onChange) => useAysa.persist.onFinishHydration(onChange),
-    () => useAysa.persist.hasHydrated(),
+    (onChange) => {
+      const a = useAysa.persist.onFinishHydration(onChange);
+      const b = useMoney.persist.onFinishHydration(onChange);
+      return () => {
+        a();
+        b();
+      };
+    },
+    () => useAysa.persist.hasHydrated() && useMoney.persist.hasHydrated(),
     () => false,
   );
 }
@@ -41,6 +50,7 @@ export function useReminderSync(enabled: boolean) {
         .catch(() => setNext(null));
       rescheduleBedtime(s).catch(() => {});
       refreshSleepGuess().catch(() => {});
+      importBankSms().catch(() => {});
     }, 400);
   };
 

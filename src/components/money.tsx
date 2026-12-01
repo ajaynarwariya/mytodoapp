@@ -1,0 +1,150 @@
+import {
+  Briefcase,
+  Bus,
+  CircleDashed,
+  Clapperboard,
+  Coins,
+  Fuel,
+  Gift,
+  GraduationCap,
+  HeartPulse,
+  House,
+  Receipt,
+  ShoppingBag,
+  ShoppingBasket,
+  Store,
+  Undo2,
+  Users,
+  Utensils,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { T } from './ui';
+import { formatINR, type Tx } from '../lib/money/money';
+import { formatTime } from '../lib/schedule';
+import { radius, space } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
+
+const ICONS: Record<string, LucideIcon> = {
+  Food: Utensils,
+  Groceries: ShoppingBasket,
+  Travel: Bus,
+  Bills: Receipt,
+  Shopping: ShoppingBag,
+  Health: HeartPulse,
+  Rent: House,
+  Fuel,
+  Entertainment: Clapperboard,
+  Education: GraduationCap,
+  Family: Users,
+  Salary: Briefcase,
+  Business: Store,
+  Refund: Undo2,
+  Gift,
+  'Other income': Coins,
+};
+
+export function CategoryIcon({ name, size = 20, color }: { name: string; size?: number; color?: string }) {
+  const { c } = useTheme();
+  const Icon = ICONS[name] ?? CircleDashed;
+  return <Icon color={color ?? c.brand} size={size} strokeWidth={1.75} />;
+}
+
+export const METHOD_LABEL: Record<Tx['method'], string> = {
+  upi: 'UPI',
+  card: 'Card',
+  netbanking: 'Net banking',
+  cash: 'Cash',
+  other: 'Other',
+};
+
+export function TxRow({ t, onPress, last }: { t: Tx; onPress: () => void; last?: boolean }) {
+  const { c } = useTheme();
+  const credit = t.type === 'credit';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t.merchant ?? t.category}, ${credit ? 'received' : 'spent'} ${formatINR(t.amount)}`}
+      onPress={onPress}
+      style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: c.line }]}
+    >
+      <View style={[styles.iconWrap, { backgroundColor: c.brandTint }]}>
+        <CategoryIcon name={t.category} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T v="task" numberOfLines={1}>
+          {t.merchant || t.note || t.category}
+        </T>
+        <T v="caption" color={c.muted} numberOfLines={1}>
+          {t.category} · {METHOD_LABEL[t.method]} · {formatTime(new Date(t.date))}
+          {t.source === 'sms' ? ' · from SMS' : ''}
+        </T>
+      </View>
+      <T v="task" color={credit ? c.brand : c.ink} style={{ fontVariant: ['tabular-nums'] }}>
+        {credit ? '+' : '−'}
+        {formatINR(t.amount, t.amount % 1 !== 0).replace('−', '')}
+      </T>
+    </Pressable>
+  );
+}
+
+/** One-tap category picker in a horizontal row. */
+export function CategoryPicker({
+  categories,
+  value,
+  onChange,
+}: {
+  categories: readonly string[];
+  value: string | null;
+  onChange: (c: string) => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }}>
+      {categories.map((cat) => {
+        const on = cat === value;
+        return (
+          <Pressable
+            key={cat}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(cat)}
+            style={[styles.chip, { borderColor: on ? c.brand : c.line, backgroundColor: on ? c.brandTint : 'transparent' }]}
+          >
+            <CategoryIcon name={cat} size={16} color={on ? c.brand : c.muted} />
+            <T v="label" color={on ? c.brand : c.muted}>
+              {cat}
+            </T>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+export function Bar({ value, max, over }: { value: number; max: number; over?: boolean }) {
+  const { c } = useTheme();
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  return (
+    <View style={[styles.track, { backgroundColor: c.brandTint }]}>
+      <View style={{ width: `${Math.max(2, pct * 100)}%`, height: '100%', borderRadius: radius.pill, backgroundColor: over ? c.priorityHigh : c.brand }} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: 56 },
+  iconWrap: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[1],
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: space[3],
+    paddingVertical: space[2],
+    minHeight: 40,
+  },
+  track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
+});

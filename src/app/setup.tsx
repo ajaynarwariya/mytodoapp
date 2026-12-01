@@ -5,9 +5,11 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, T } from '../components/ui';
 import { AysaUsage } from '../../modules/aysa-usage';
+import { AysaSms } from '../../modules/aysa-usage/sms';
 import { askPermission } from '../lib/notifications';
 import { phoneBrand, usePhoneStatus, type Brand } from '../lib/usePhone';
 import { useAysa } from '../store/useAysa';
+import { useMoney } from '../store/useMoney';
 import { space } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
@@ -45,6 +47,8 @@ export default function Setup() {
   const { status, refresh } = usePhoneStatus();
   const autostartDone = useAysa((s) => s.autostartDone);
   const setAutostartDone = useAysa((s) => s.setAutostartDone);
+  const smsAutoAdd = useMoney((s) => s.smsAutoAdd);
+  const smsOk = AysaSms.hasPermission();
   const brand = phoneBrand();
   const needsAutostart = brand !== 'other' && brand !== 'samsung';
 
@@ -58,7 +62,7 @@ export default function Setup() {
     <Screen>
       <View style={styles.top}>
         <T v="display" accessibilityRole="header" style={{ flex: 1 }}>
-          Phone setup
+          Is everything working?
         </T>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} hitSlop={12} style={styles.close}>
           <X color={c.ink} size={24} strokeWidth={1.75} />
@@ -82,6 +86,23 @@ export default function Setup() {
           hint="For screen time, sleep tracking and eye rest"
           action={<Button kind="outline" label="Open" onPress={() => AysaUsage.openUsageAccessSettings()} />}
         />
+        {smsAutoAdd && status?.native ? (
+          <Step
+            done={smsOk}
+            title="Read bank SMS"
+            hint="To add expenses automatically"
+            action={
+              <Button
+                kind="outline"
+                label="Allow"
+                onPress={async () => {
+                  await AysaSms.requestPermission();
+                  refresh();
+                }}
+              />
+            }
+          />
+        ) : null}
         <Step
           done={!!status?.batteryUnrestricted}
           title="No battery restriction"

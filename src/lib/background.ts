@@ -3,11 +3,13 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { AysaUsage } from '../../modules/aysa-usage';
+import { importBankSms } from './money/sync';
 import { rescheduleBedtime, rescheduleWater, showEyeRest } from './notifications';
 import { continuousUseMinutes } from './phone';
 import { isAwake } from './schedule';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
+import { useMoney } from '../store/useMoney';
 
 export const AYSA_TASK = 'aysa-background';
 
@@ -34,6 +36,7 @@ export async function runAysaChecks(): Promise<void> {
     rescheduleBedtime(st.settings),
     refreshSleepGuess(),
     checkEyeRest(),
+    importBankSms(),
   ]);
 }
 
@@ -43,6 +46,7 @@ if (Platform.OS === 'android') {
     try {
       // The app may have been closed: load saved data first.
       if (!useAysa.persist.hasHydrated()) await useAysa.persist.rehydrate();
+      if (!useMoney.persist.hasHydrated()) await useMoney.persist.rehydrate();
       await runAysaChecks();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {

@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["expo.modules.aysausage.AysaUsageModule"]
+    "modules": ["expo.modules.aysausage.AysaUsageModule", "expo.modules.aysausage.AysaSmsModule"]
   }
 }

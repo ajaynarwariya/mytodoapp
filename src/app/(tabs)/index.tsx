@@ -6,12 +6,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SleepCard } from '../../components/SleepCard';
 import { Card, Screen, SectionTitle, T } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
+import { formatINR, monthKey, spentOn, summarize } from '../../lib/money/money';
 import { countUnlocks, formatDuration } from '../../lib/phone';
 import { greeting } from '../../lib/schedule';
 import { tipFor } from '../../lib/tips';
 import { dayRange, useDayUsage, usePhoneStatus } from '../../lib/usePhone';
 import { glassesToday } from '../../lib/water';
 import { useAysa } from '../../store/useAysa';
+import { useMoney } from '../../store/useMoney';
 import { radius, space } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
@@ -25,6 +27,12 @@ export default function Today() {
   const { status } = usePhoneStatus();
   const usageAccess = !!status?.usageAccess;
   const { data: phone } = useDayUsage(0, usageAccess);
+  const txs = useMoney((s) => s.txs);
+  const budgets = useMoney((s) => s.budgets);
+  const toReview = txs.filter((t) => !t.reviewed).length;
+  const { from: dayFrom, to: dayTo } = dayRange(0);
+  const spentToday = spentOn(txs, dayFrom, dayTo + 1);
+  const month = summarize(txs, monthKey(now));
   const needsSetup =
     !!status?.native &&
     (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
@@ -84,12 +92,27 @@ export default function Today() {
         </Card>
       </Pressable>
 
+      <Pressable accessibilityRole="button" onPress={() => router.navigate('/money')}>
+        <Card style={styles.tip}>
+          <Wallet color={c.brand} size={22} strokeWidth={1.75} />
+          <View style={{ flex: 1 }}>
+            <T v="title">Money today</T>
+            <T v="body" color={c.muted}>
+              Spent {formatINR(spentToday)}
+              {budgets.monthly > 0 ? ` · ${formatINR(Math.max(0, budgets.monthly - month.spent))} left this month` : ` · ${formatINR(month.spent)} this month`}
+              {toReview ? ` · ${toReview} to check` : ''}
+            </T>
+          </View>
+          <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+        </Card>
+      </Pressable>
+
       <SectionTitle>Coming next</SectionTitle>
       <Card style={{ paddingVertical: 0 }}>
         <Soon
           icon={<Wallet color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Money"
-          hint="Expenses from bank SMS, budgets, bills · next"
+          title="Bills, savings goals, lend & borrow"
+          hint="Rent and EMI reminders, subscriptions, who owes whom · next"
         />
         <Soon
           icon={<Pill color={c.muted} size={22} strokeWidth={1.75} />}

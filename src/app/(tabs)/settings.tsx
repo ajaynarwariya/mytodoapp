@@ -5,7 +5,10 @@ import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
 import { GlassSizeChips, IntervalChips, RoutineFields } from '../../components/RoutineFields';
 import { Button, Card, Chips, Row, Screen, SectionTitle, T, Toggle } from '../../components/ui';
+import { canUseAppLock, confirmIdentity } from '../../components/AppLock';
+import { AysaSms, smsAvailable } from '../../../modules/aysa-usage/sms';
 import { askPermission, getPermission, sendTestReminder } from '../../lib/notifications';
+import { useMoney } from '../../store/useMoney';
 import { useAysa, type ThemeChoice } from '../../store/useAysa';
 import { radius, space, type } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
@@ -15,6 +18,25 @@ export default function SettingsScreen() {
   const s = useAysa((st) => st.settings);
   const update = useAysa((st) => st.updateSettings);
   const [perm, setPerm] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
+  const smsAutoAdd = useMoney((st) => st.smsAutoAdd);
+  const setSmsAutoAdd = useMoney((st) => st.setSmsAutoAdd);
+  const [lockMsg, setLockMsg] = useState('');
+
+  const toggleSms = async (on: boolean) => {
+    setSmsAutoAdd(on);
+    if (on && !AysaSms.hasPermission()) await AysaSms.requestPermission();
+  };
+
+  const toggleLock = async (on: boolean) => {
+    setLockMsg('');
+    if (on && !(await canUseAppLock())) {
+      setLockMsg('Set a screen lock (PIN, pattern or fingerprint) on your phone first.');
+      return;
+    }
+    // Turning it off needs your fingerprint or PIN too.
+    if (!(await confirmIdentity(on ? 'Turn on app lock' : 'Turn off app lock'))) return;
+    update({ appLock: on });
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -112,10 +134,32 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
+      <SectionTitle>Money and privacy</SectionTitle>
+      <Card style={{ gap: space[2] }}>
+        {smsAvailable ? (
+          <Row
+            title="Add expenses from bank SMS"
+            hint="Reads bank and UPI messages on this phone only"
+            right={<Toggle label="Add expenses from bank SMS" value={smsAutoAdd} onChange={toggleSms} />}
+          />
+        ) : null}
+        <Row
+          title="App lock"
+          hint="Fingerprint or phone PIN to open Aysa"
+          right={<Toggle label="App lock" value={s.appLock} onChange={toggleLock} />}
+          last
+        />
+        {lockMsg ? (
+          <T v="body" color={c.danger}>
+            {lockMsg}
+          </T>
+        ) : null}
+      </Card>
+
       <Pressable accessibilityRole="button" onPress={() => router.push('/setup')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
-            <T v="task">Phone setup</T>
+            <T v="task">Is everything working?</T>
             <T v="caption" color={c.muted}>
               Permissions and battery settings that keep Aysa working
             </T>
@@ -141,7 +185,7 @@ export default function SettingsScreen() {
       </Card>
 
       <T v="caption" color={c.muted} style={{ textAlign: 'center' }}>
-        Aysa · version 0.2 (phase 2) · Your data stays on this phone
+        Aysa · version 0.3 (phase 3) · Your data stays on this phone
       </T>
     </Screen>
   );

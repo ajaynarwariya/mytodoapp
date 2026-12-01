@@ -1,0 +1,78 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { normalizeMerchant, type Budgets, type Tx } from '../lib/money/money';
+
+export interface MoneyState {
+  txs: Tx[];
+  budgets: Budgets;
+  /** Merchant → category the user chose, so the next payment there is auto-categorised. */
+  memory: Record<string, string>;
+  smsAutoAdd: boolean;
+  /** Newest SMS date already read. */
+  lastSmsDate: number;
+  /** Budget alerts already sent ("2026-12|Food|80"). */
+  alertsSent: string[];
+
+  addTx: (t: Tx) => void;
+  addMany: (ts: Tx[]) => void;
+  updateTx: (id: string, patch: Partial<Tx>) => void;
+  deleteTx: (id: string) => void;
+  /** Confirm a category and remember it for this merchant. */
+  review: (id: string, category: string) => void;
+  setBudgets: (b: Budgets) => void;
+  setSmsAutoAdd: (v: boolean) => void;
+  setLastSmsDate: (t: number) => void;
+  markAlertsSent: (keys: string[]) => void;
+}
+
+const MAX_TXS = 10_000;
+
+export const useMoney = create<MoneyState>()(
+  persist(
+    (set) => ({
+      txs: [],
+      budgets: { monthly: 0, categories: {} },
+      memory: {},
+      smsAutoAdd: true,
+      lastSmsDate: 0,
+      alertsSent: [],
+
+      addTx: (t) => set((s) => ({ txs: [...s.txs, t].sort((a, b) => b.date - a.date).slice(0, MAX_TXS) })),
+      addMany: (ts) => set((s) => ({ txs: [...s.txs, ...ts].sort((a, b) => b.date - a.date).slice(0, MAX_TXS) })),
+      updateTx: (id, patch) => set((s) => ({ txs: s.txs.map((t) => (t.id === id ? { ...t, ...patch } : t)).sort((a, b) => b.date - a.date) })),
+      deleteTx: (id) => set((s) => ({ txs: s.txs.filter((t) => t.id !== id) })),
+      review: (id, category) =>
+        set((s) => {
+          const t = s.txs.find((x) => x.id === id);
+          const key = normalizeMerchant(t?.merchant);
+          return {
+            txs: s.txs.map((x) => (x.id === id ? { ...x, category, reviewed: true } : x)),
+            memory: key ? { ...s.memory, [key]: category } : s.memory,
+          };
+        }),
+      setBudgets: (budgets) => set({ budgets }),
+      setSmsAutoAdd: (smsAutoAdd) => set({ smsAutoAdd }),
+      setLastSmsDate: (lastSmsDate) => set({ lastSmsDate }),
+      markAlertsSent: (keys) => set((s) => ({ alertsSent: [...s.alertsSent, ...keys].slice(-200) })),
+    }),
+    {
+      name: 'aysa-money-v1',
+      version: 1,
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({
+        txs: s.txs,
+        budgets: s.budgets,
+        memory: s.memory,
+        smsAutoAdd: s.smsAutoAdd,
+        lastSmsDate: s.lastSmsDate,
+        alertsSent: s.alertsSent,
+      }),
+    },
+  ),
+);
+
+export function newId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}

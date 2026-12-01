@@ -18,6 +18,7 @@ export interface Settings {
   bedtimeReminder: boolean;
   eyeRest: boolean;
   eyeRestMin: number;
+  appLock: boolean;
 }
 
 export interface SleepEntry {
@@ -60,6 +61,7 @@ export const defaultSettings: Settings = {
   bedtimeReminder: true,
   eyeRest: true,
   eyeRestMin: 20,
+  appLock: false,
 };
 
 /** Keep about a year of water history. */

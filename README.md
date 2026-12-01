@@ -22,6 +22,14 @@ See [REQUIREMENTS.md](REQUIREMENTS.md) for the full feature list and build phase
 - **Phone setup** screen: notifications, usage access, battery restriction and brand-specific autostart steps
 - Reminders survive a phone restart (handled by expo-notifications) and are refreshed by the background job
 
+## Phase 3
+
+- **Money** tab: month view with spent, income and budget left per day; spending by category; search; edit; export to CSV
+- **Bank SMS auto-add**: reads bank/UPI SMS on the phone (SBI, HDFC, ICICI, Axis, Kotak formats and more), skips OTPs, dues, requests, failed payments and offers, merges duplicates, guesses the category and learns from your choices
+- **Budgets**: monthly and per category, alerts at 80% and 100%
+- **App lock** with fingerprint, face or phone PIN
+- **Is everything working?** screen now also covers SMS permission
+
 Screen time uses a small local native module in `modules/aysa-usage` (Kotlin, Android UsageStatsManager).
 
 ## Project layout

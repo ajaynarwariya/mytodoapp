@@ -10,7 +10,9 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppLock } from '../components/AppLock';
 import { registerBackgroundTask } from '../lib/background';
+import { setupMoneyChannel } from '../lib/money/sync';
 import {
   ACTION_DRANK,
   configureNotifications,
@@ -40,6 +42,7 @@ export default function RootLayout() {
   useEffect(() => {
     setupChannelsAndCategories().catch(() => {});
     setupPhase2Channels().catch(() => {});
+    setupMoneyChannel().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -66,11 +69,14 @@ export default function RootLayout() {
         <Stack.Protected guard={onboarded}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="setup" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="money-add" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="budget" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="welcome" />
         </Stack.Protected>
       </Stack>
+      {onboarded ? <AppLock /> : null}
     </SafeAreaProvider>
   );
 }
@@ -83,6 +89,11 @@ function useNotificationActions(ready: boolean) {
     const handle = (r: Notifications.NotificationResponse | null) => {
       if (!r) return;
       const tag = r.notification.request.content.data?.tag;
+      if (tag === 'aysa-money') {
+        Notifications.clearLastNotificationResponse();
+        router.navigate('/money');
+        return;
+      }
       if (tag !== 'aysa-water' && tag !== 'aysa-test') return;
       if (r.actionIdentifier === ACTION_DRANK) addGlass();
       Notifications.clearLastNotificationResponse();
