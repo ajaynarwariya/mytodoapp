@@ -8,4 +8,6 @@
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <!-- Money: read bank transaction SMS on the phone to add expenses automatically. -->
   <uses-permission android:name="android.permission.READ_SMS" />
+  <!-- Steps: Android's step counter needs this on Android 10+. -->
+  <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 </manifest>

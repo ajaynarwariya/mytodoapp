@@ -1,7 +1,11 @@
+import { useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Screen, SectionTitle, T } from '../../components/ui';
+import { DoctorSection, MealsSection, MedicineSection, StepsSection, WeightSection } from '../../components/HealthSections';
+
+import { Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
 import { formatTime } from '../../lib/schedule';
 import { glassesToday, waterHistory } from '../../lib/water';
@@ -9,7 +13,46 @@ import { useAysa } from '../../store/useAysa';
 import { radius, space } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
-export default function Water() {
+type Section = 'water' | 'medicine' | 'meals' | 'steps' | 'weight' | 'doctor';
+
+export default function Health() {
+  const params = useLocalSearchParams<{ section?: Section }>();
+  const [section, setSection] = useState<Section>(params.section ?? 'water');
+  // A reminder tap opens the right section (adjust state while rendering, as React recommends).
+  const [lastParam, setLastParam] = useState(params.section);
+  if (params.section !== lastParam) {
+    setLastParam(params.section);
+    if (params.section) setSection(params.section);
+  }
+
+  return (
+    <Screen>
+      <T v="display" accessibilityRole="header">
+        Health
+      </T>
+      <Chips<Section>
+        options={[
+          { label: 'Water', value: 'water' },
+          { label: 'Medicine', value: 'medicine' },
+          { label: 'Meals', value: 'meals' },
+          { label: 'Steps', value: 'steps' },
+          { label: 'Weight', value: 'weight' },
+          { label: 'Doctor', value: 'doctor' },
+        ]}
+        value={section}
+        onChange={setSection}
+      />
+      {section === 'water' ? <WaterSection /> : null}
+      {section === 'medicine' ? <MedicineSection /> : null}
+      {section === 'meals' ? <MealsSection /> : null}
+      {section === 'steps' ? <StepsSection /> : null}
+      {section === 'weight' ? <WeightSection /> : null}
+      {section === 'doctor' ? <DoctorSection /> : null}
+    </Screen>
+  );
+}
+
+function WaterSection() {
   const { c } = useTheme();
   const settings = useAysa((s) => s.settings);
   const water = useAysa((s) => s.water);
@@ -19,10 +62,7 @@ export default function Water() {
   const max = Math.max(settings.waterGoal, ...week.map((d) => d.count));
 
   return (
-    <Screen>
-      <T v="display" accessibilityRole="header">
-        Water
-      </T>
+    <>
       <WaterCard big />
 
       <SectionTitle>Last 7 days</SectionTitle>
@@ -83,7 +123,7 @@ export default function Water() {
           ))
         )}
       </Card>
-    </Screen>
+    </>
   );
 }
 

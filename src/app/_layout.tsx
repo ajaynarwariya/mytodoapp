@@ -12,7 +12,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppLock } from '../components/AppLock';
 import { registerBackgroundTask } from '../lib/background';
+import { ACTION_TOOK, setupHealthChannels } from '../lib/healthSync';
 import { setupMoneyChannel } from '../lib/money/sync';
+import { dayKey } from '../lib/schedule';
+import { useHealth } from '../store/useHealth';
 import {
   ACTION_DRANK,
   configureNotifications,
@@ -43,6 +46,7 @@ export default function RootLayout() {
     setupChannelsAndCategories().catch(() => {});
     setupPhase2Channels().catch(() => {});
     setupMoneyChannel().catch(() => {});
+    setupHealthChannels().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -72,6 +76,7 @@ export default function RootLayout() {
           <Stack.Screen name="money-add" options={{ presentation: 'modal' }} />
           <Stack.Screen name="budget" options={{ presentation: 'modal' }} />
           <Stack.Screen name="plan-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="health-edit" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="welcome" />
@@ -90,6 +95,20 @@ function useNotificationActions(ready: boolean) {
     const handle = (r: Notifications.NotificationResponse | null) => {
       if (!r) return;
       const tag = r.notification.request.content.data?.tag;
+      if (tag === 'aysa-med' || tag === 'aysa-med-follow' || tag === 'aysa-refill') {
+        const d = r.notification.request.content.data as { medId?: string; time?: string; day?: string };
+        if (r.actionIdentifier === ACTION_TOOK && d.medId && d.time) {
+          useHealth.getState().takeDose(d.medId, d.day ?? dayKey(new Date()), d.time, true);
+        }
+        Notifications.clearLastNotificationResponse();
+        router.navigate({ pathname: '/health', params: { section: 'medicine' } });
+        return;
+      }
+      if (tag === 'aysa-meal' || tag === 'aysa-stand' || tag === 'aysa-appt') {
+        Notifications.clearLastNotificationResponse();
+        router.navigate({ pathname: '/health', params: { section: tag === 'aysa-meal' ? 'meals' : tag === 'aysa-stand' ? 'steps' : 'doctor' } });
+        return;
+      }
       if (tag === 'aysa-money') {
         Notifications.clearLastNotificationResponse();
         router.navigate('/money');
@@ -98,7 +117,7 @@ function useNotificationActions(ready: boolean) {
       if (tag !== 'aysa-water' && tag !== 'aysa-test') return;
       if (r.actionIdentifier === ACTION_DRANK) addGlass();
       Notifications.clearLastNotificationResponse();
-      router.navigate('/water');
+      router.navigate({ pathname: '/health', params: { section: 'water' } });
     };
     handle(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(handle);

@@ -3,9 +3,11 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { rescheduleBedtime, rescheduleWater } from './notifications';
+import { checkRefills, refreshSteps, rescheduleHealth } from './healthSync';
 import { importBankSms, rescheduleMoneyReminders } from './money/sync';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
+import { useHealth } from '../store/useHealth';
 import { useMoney } from '../store/useMoney';
 
 /** Not persisted: when the next water reminder will fire. */
@@ -20,12 +22,14 @@ export function useHydrated() {
     (onChange) => {
       const a = useAysa.persist.onFinishHydration(onChange);
       const b = useMoney.persist.onFinishHydration(onChange);
+      const c = useHealth.persist.onFinishHydration(onChange);
       return () => {
         a();
         b();
+        c();
       };
     },
-    () => useAysa.persist.hasHydrated() && useMoney.persist.hasHydrated(),
+    () => useAysa.persist.hasHydrated() && useMoney.persist.hasHydrated() && useHealth.persist.hasHydrated(),
     () => false,
   );
 }
@@ -53,6 +57,8 @@ export function useReminderSync(enabled: boolean) {
       importBankSms()
         .then(() => rescheduleMoneyReminders())
         .catch(() => {});
+      refreshSteps().catch(() => {});
+      checkRefills().catch(() => {});
     }, 400);
   };
 
@@ -60,6 +66,17 @@ export function useReminderSync(enabled: boolean) {
     if (enabled) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, settings, water]);
+
+  // Medicine, meal and appointment reminders follow their data.
+  const medicines = useHealth((s) => s.medicines);
+  const doses = useHealth((s) => s.doses);
+  const meals = useHealth((s) => s.meals);
+  const appointments = useHealth((s) => s.appointments);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setTimeout(() => rescheduleHealth().catch(() => {}), 500);
+    return () => clearTimeout(id);
+  }, [enabled, medicines, doses, meals, appointments]);
 
   useEffect(() => {
     if (!enabled) return;
