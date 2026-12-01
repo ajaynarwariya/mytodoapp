@@ -2,4 +2,6 @@
 <resources>
   <string name="aysa_widget_description">Today\'s water, steps, health score and next task</string>
   <string name="aysa_widget_add_glass">+ Glass</string>
+  <string name="aysa_blocker_label">Aysa app limits</string>
+  <string name="aysa_blocker_description">Aysa uses this only to see which app is open, so it can pause apps you set to Strict when their daily limit is used up, at bedtime or during focus time. Aysa does not read what is on your screen or what you type.</string>
 </resources>

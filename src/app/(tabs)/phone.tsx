@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 
+import { LimitsSection } from '../../components/LimitsSection';
 import { Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
+import { AysaBlocker } from '../../../modules/aysa-usage/blocker';
 import { UsageAccessCard } from '../../components/UsageAccessCard';
 import type { AppUsage } from '../../../modules/aysa-usage';
 import { countUnlocks, formatDuration } from '../../lib/phone';
@@ -17,6 +19,9 @@ export default function Phone() {
   const { data, loading } = useDayUsage(offset, allowed);
   const { data: other } = useDayUsage(offset === 0 ? -1 : -2, allowed);
   const week = useWeekTotals(allowed);
+  const [tab, setTab] = useState<'usage' | 'limits'>('usage');
+  const [serviceOn, setServiceOn] = useState(() => AysaBlocker.isServiceEnabled());
+  const { data: todayData } = useDayUsage(0, allowed && tab === 'limits');
 
   if (!status) return <Screen>{null}</Screen>;
 
@@ -31,8 +36,22 @@ export default function Phone() {
         Phone
       </T>
 
+      <Chips<'usage' | 'limits'>
+        options={[
+          { label: 'Screen time', value: 'usage' },
+          { label: 'Limits', value: 'limits' },
+        ]}
+        value={tab}
+        onChange={(t) => {
+          setTab(t);
+          setServiceOn(AysaBlocker.isServiceEnabled());
+        }}
+      />
+
       {!allowed ? (
         <UsageAccessCard native={status.native} why="To show your screen time and which apps you use," />
+      ) : tab === 'limits' ? (
+        <LimitsSection apps={todayData?.apps ?? []} serviceOn={serviceOn} onRefresh={() => setServiceOn(AysaBlocker.isServiceEnabled())} />
       ) : (
         <>
           <Chips<0 | -1>
@@ -96,9 +115,6 @@ export default function Phone() {
               ))
             )}
           </Card>
-          <T v="caption" color={c.muted} style={{ textAlign: 'center' }}>
-            App limits and blocking come in a later version.
-          </T>
         </>
       )}
     </Screen>

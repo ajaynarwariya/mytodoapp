@@ -1,24 +1,27 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight, ListChecks, Lock, Pill, Settings, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
-import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ChevronRight, Phone, Settings, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ProgressRing } from '../../components/ProgressRing';
 import { SleepCard } from '../../components/SleepCard';
 import { collectDay } from '../../lib/daily';
 import { biggestGap, healthScore, tipFor as scoreTip, type DayData } from '../../lib/insights';
-import { Card, Screen, SectionTitle, T } from '../../components/ui';
+import { Card, Screen, T } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
 import { formatINR, monthKey, spentOn, summarize } from '../../lib/money/money';
 import { countUnlocks, formatDuration } from '../../lib/phone';
-import { aysaDayKey, greeting } from '../../lib/schedule';
+import { aysaDayKey, dayKey, greeting } from '../../lib/schedule';
 import { tipFor } from '../../lib/tips';
 import { dayRange, useDayUsage, usePhoneStatus } from '../../lib/usePhone';
 import { updateWidget } from '../../lib/widget';
 import { glassesToday } from '../../lib/water';
 import { useAysa } from '../../store/useAysa';
+import { useBlock } from '../../store/useBlock';
+import { usePlan } from '../../store/usePlan';
+import { tasksForToday } from '../../lib/plan';
 import { useMoney } from '../../store/useMoney';
-import { radius, space } from '../../theme/tokens';
+import { space } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
 export default function Today() {
@@ -50,6 +53,15 @@ export default function Today() {
     }, []),
   );
   const score = day ? healthScore(day) : null;
+  const tasks = usePlan((s) => s.tasks);
+  const [todayStart] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  });
+  const openTasks = tasksForToday(tasks, dayKey(new Date(todayStart)), todayStart).filter((t) => !t.done);
+  const contactName = useBlock((s) => s.contactName);
+  const contactPhone = useBlock((s) => s.contactPhone);
   const needsSetup =
     !!status?.native && (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
 
@@ -151,53 +163,52 @@ export default function Today() {
         </Card>
       </Pressable>
 
-      <SectionTitle>Coming next</SectionTitle>
-      <Card style={{ paddingVertical: 0 }}>
-        <Soon
-          icon={<Wallet color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Bills, savings goals, lend & borrow"
-          hint="Rent and EMI reminders, subscriptions, who owes whom · next"
-        />
-        <Soon
-          icon={<Pill color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Medicine, meals & steps"
-          hint="Reminders with a Taken button, daily steps"
-        />
-        <Soon
-          icon={<ListChecks color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Tasks & habits"
-          hint="Work and personal tasks, streaks, focus timer"
-        />
-        <Soon
-          icon={<Lock color={c.muted} size={22} strokeWidth={1.75} />}
-          title="App limits & blocking"
-          hint="Strict, gentle or free per app · last phase"
-          last
-        />
-      </Card>
+      <Pressable accessibilityRole="button" onPress={() => router.navigate('/plan')}>
+        <Card style={{ gap: space[2] }}>
+          <View style={styles.headRow}>
+            <T v="title" style={{ flex: 1 }}>
+              Today’s tasks
+            </T>
+            <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+          </View>
+          {openTasks.length === 0 ? (
+            <T v="body" color={c.muted}>
+              Nothing left. Add tasks in Plan.
+            </T>
+          ) : (
+            openTasks.slice(0, 3).map((t) => (
+              <T key={t.id} v="body" numberOfLines={1}>
+                {t.priority === 'high' ? '● ' : '○ '}
+                {t.title}
+              </T>
+            ))
+          )}
+          {openTasks.length > 3 ? (
+            <T v="caption" color={c.muted}>
+              +{openTasks.length - 3} more
+            </T>
+          ) : null}
+        </Card>
+      </Pressable>
+
+      {contactPhone ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Call ${contactName || 'emergency contact'}`} onPress={() => Linking.openURL(`tel:${contactPhone}`)}>
+          <Card style={styles.tip}>
+            <Phone color={c.brand} size={22} strokeWidth={1.75} />
+            <T v="task" style={{ flex: 1 }}>
+              Call {contactName || 'my emergency contact'}
+            </T>
+            <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+          </Card>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }
 
-function Soon({ icon, title, hint, last }: { icon: ReactNode; title: string; hint: string; last?: boolean }) {
-  const { c } = useTheme();
-  return (
-    <View style={[styles.soon, !last && { borderBottomWidth: 1, borderBottomColor: c.line }]}>
-      <View style={[styles.soonIcon, { backgroundColor: c.surface }]}>{icon}</View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T v="task">{title}</T>
-        <T v="caption" color={c.muted}>
-          {hint}
-        </T>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  headRow: { flexDirection: 'row', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
   gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   tip: { flexDirection: 'row', gap: space[3], alignItems: 'flex-start' },
-  soon: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
-  soonIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

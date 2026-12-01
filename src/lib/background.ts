@@ -3,6 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { AysaUsage } from '../../modules/aysa-usage';
+import { nudgeGentleApps, writeBlockRules } from './blockSync';
 import { checkBadges, collectDay, rescheduleReports } from './daily';
 import { checkRefills, refreshSteps } from './healthSync';
 import { inQuietHours } from './insights';
@@ -16,6 +17,7 @@ import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
 import { useHealth } from '../store/useHealth';
 import { useMoney } from '../store/useMoney';
+import { useBlock } from '../store/useBlock';
 import { useLife } from '../store/useLife';
 import { usePlan } from '../store/usePlan';
 
@@ -40,6 +42,7 @@ export async function checkEyeRest(now = Date.now()): Promise<void> {
 export async function runAysaChecks(): Promise<void> {
   if (!useAysa.getState().onboarded) return;
   collectWidgetGlasses();
+  writeBlockRules();
   const st = useAysa.getState();
   await Promise.allSettled([
     rescheduleWater(st.settings, st.water),
@@ -53,6 +56,7 @@ export async function runAysaChecks(): Promise<void> {
     Promise.resolve(finishTimerIfDone()),
     rescheduleReports(),
     checkBadges(),
+    nudgeGentleApps(),
   ]);
   const s = useAysa.getState().settings;
   updateWidget(await collectDay(aysaDayKey(new Date(), s.wakeTime, s.sleepTime)).catch(() => undefined));
@@ -68,6 +72,7 @@ if (Platform.OS === 'android') {
       if (!useHealth.persist.hasHydrated()) await useHealth.persist.rehydrate();
       if (!usePlan.persist.hasHydrated()) await usePlan.persist.rehydrate();
       if (!useLife.persist.hasHydrated()) await useLife.persist.rehydrate();
+      if (!useBlock.persist.hasHydrated()) await useBlock.persist.rehydrate();
       await runAysaChecks();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {

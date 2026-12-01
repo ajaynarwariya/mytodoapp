@@ -16,6 +16,7 @@ import { ACTION_TOOK, setupHealthChannels } from '../lib/healthSync';
 import { setupMoneyChannel } from '../lib/money/sync';
 import { setupFocusChannel } from '../lib/planSync';
 import { setupReportChannel } from '../lib/daily';
+import { setupLimitsChannel } from '../lib/blockSync';
 import { dayKey } from '../lib/schedule';
 import { useHealth } from '../store/useHealth';
 import {
@@ -51,6 +52,7 @@ export default function RootLayout() {
     setupHealthChannels().catch(() => {});
     setupFocusChannel().catch(() => {});
     setupReportChannel().catch(() => {});
+    setupLimitsChannel().catch(() => {});
   }, []);
 
   useEffect(() => {

@@ -8,10 +8,12 @@ import { importBankSms, rescheduleMoneyReminders } from './money/sync';
 import { evaluateChallenges } from './planSync';
 import { checkBadges, rescheduleReports } from './daily';
 import { collectWidgetGlasses, updateWidget } from './widget';
+import { nudgeGentleApps, writeBlockRules } from './blockSync';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
 import { useHealth } from '../store/useHealth';
 import { useMoney } from '../store/useMoney';
+import { useBlock } from '../store/useBlock';
 import { useLife } from '../store/useLife';
 import { usePlan } from '../store/usePlan';
 
@@ -30,12 +32,14 @@ export function useHydrated() {
       const c = useHealth.persist.onFinishHydration(onChange);
       const d = usePlan.persist.onFinishHydration(onChange);
       const e = useLife.persist.onFinishHydration(onChange);
+      const f = useBlock.persist.onFinishHydration(onChange);
       return () => {
         a();
         b();
         c();
         d();
         e();
+        f();
       };
     },
     () =>
@@ -43,7 +47,8 @@ export function useHydrated() {
       useMoney.persist.hasHydrated() &&
       useHealth.persist.hasHydrated() &&
       usePlan.persist.hasHydrated() &&
-      useLife.persist.hasHydrated(),
+      useLife.persist.hasHydrated() &&
+      useBlock.persist.hasHydrated(),
     () => false,
   );
 }
@@ -77,6 +82,7 @@ export function useReminderSync(enabled: boolean) {
       checkRefills().catch(() => {});
       evaluateChallenges().catch(() => {});
       rescheduleReports().catch(() => {});
+      nudgeGentleApps().catch(() => {});
       checkBadges().catch(() => {});
     }, 400);
   };
@@ -85,6 +91,14 @@ export function useReminderSync(enabled: boolean) {
     if (enabled) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, settings, water]);
+
+  // The Android blocker follows rule changes, focus sessions and bed/wake times.
+  const blockRules = useBlock((s) => s.rules);
+  const contact = useBlock((s) => s.contactPhone);
+  const focus = usePlan((s) => s.focus);
+  useEffect(() => {
+    if (enabled) writeBlockRules();
+  }, [enabled, blockRules, contact, focus, settings.sleepTime, settings.wakeTime]);
 
   // Medicine, meal and appointment reminders follow their data.
   const medicines = useHealth((s) => s.medicines);

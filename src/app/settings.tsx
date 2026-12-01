@@ -10,6 +10,7 @@ import { AysaSms, smsAvailable } from '../../modules/aysa-usage/sms';
 import { askPermission, getPermission, sendTestReminder } from '../lib/notifications';
 import { useMoney } from '../store/useMoney';
 import { useLife } from '../store/useLife';
+import { useBlock } from '../store/useBlock';
 import { clockToMinutes, formatClock, minutesToClock } from '../lib/schedule';
 import { useAysa, type ThemeChoice } from '../store/useAysa';
 import { radius, space, type } from '../theme/tokens';
@@ -25,6 +26,9 @@ export default function SettingsScreen() {
   const [lockMsg, setLockMsg] = useState('');
   const life = useLife();
   const [quietLabel, setQuietLabel] = useState('');
+  const contactName = useBlock((st) => st.contactName);
+  const contactPhone = useBlock((st) => st.contactPhone);
+  const setContact = useBlock((st) => st.setContact);
 
   const toggleSms = async (on: boolean) => {
     setSmsAutoAdd(on);
@@ -205,6 +209,30 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
+      <SectionTitle>Emergency contact</SectionTitle>
+      <Card style={{ gap: space[2] }}>
+        <T v="body" color={c.muted}>
+          One tap to call them from Today and from the block screen. Calls are never blocked.
+        </T>
+        <TextInput
+          accessibilityLabel="Emergency contact name"
+          value={contactName}
+          onChangeText={(v) => setContact(v.slice(0, 40), contactPhone)}
+          placeholder="Name, e.g. Mummy"
+          placeholderTextColor={c.muted}
+          style={[type.task, { color: c.ink, borderColor: c.line, borderWidth: 1, borderRadius: radius.md, padding: space[3] }]}
+        />
+        <TextInput
+          accessibilityLabel="Emergency contact phone"
+          value={contactPhone}
+          onChangeText={(v) => setContact(contactName, v.replace(/[^\d+ ]/g, '').slice(0, 20))}
+          keyboardType="phone-pad"
+          placeholder="Phone number"
+          placeholderTextColor={c.muted}
+          style={[type.task, { color: c.ink, borderColor: c.line, borderWidth: 1, borderRadius: radius.md, padding: space[3] }]}
+        />
+      </Card>
+
       <SectionTitle>Money and privacy</SectionTitle>
       <Card style={{ gap: space[2] }}>
         {smsAvailable ? (
@@ -268,7 +296,7 @@ export default function SettingsScreen() {
       </Card>
 
       <T v="caption" color={c.muted} style={{ textAlign: 'center' }}>
-        Aysa · version 0.7 · Your data stays on this phone
+        Aysa · version 1.0 · Your data stays on this phone
       </T>
     </Screen>
   );
