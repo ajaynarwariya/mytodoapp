@@ -28,7 +28,7 @@ export default function Welcome() {
           Aysa
         </T>
         <T v="body" color={c.muted}>
-          Your day, looked after. Aysa reminds you to drink water, sleep on time and put the phone down. Let's set it up
+          Your day, looked after. Aysa reminds you to drink water, sleep on time and put the phone down. Let’s set it up
           for your day.
         </T>
       </View>

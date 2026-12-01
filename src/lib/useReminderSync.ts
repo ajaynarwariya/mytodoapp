@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 
@@ -13,13 +13,11 @@ export const useNextReminder = create<{ next: Date | null; set: (d: Date | null)
 
 /** True once saved data has been loaded from the phone. */
 export function useHydrated() {
-  const [h, setH] = useState(useAysa.persist.hasHydrated());
-  useEffect(() => {
-    const unsub = useAysa.persist.onFinishHydration(() => setH(true));
-    setH(useAysa.persist.hasHydrated());
-    return unsub;
-  }, []);
-  return h;
+  return useSyncExternalStore(
+    (onChange) => useAysa.persist.onFinishHydration(onChange),
+    () => useAysa.persist.hasHydrated(),
+    () => false,
+  );
 }
 
 /**

@@ -36,6 +36,8 @@ export async function setupChannelsAndCategories() {
     await Notifications.setNotificationChannelAsync(WATER_CHANNEL, {
       name: 'Water reminders',
       description: 'Reminds you to drink water during the day',
+      // Exported via a re-exported .d.ts that eslint-plugin-import cannot follow; tsc verifies it.
+      // eslint-disable-next-line import/namespace
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 200, 120, 200],
       lightColor: '#0F6B5C',

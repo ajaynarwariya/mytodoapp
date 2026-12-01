@@ -74,7 +74,7 @@ export default function SettingsScreen() {
         {perm !== 'granted' ? (
           <View style={{ gap: space[2] }}>
             <T v="body" color={c.danger}>
-              Notifications are off, so Aysa can't remind you.
+              Notifications are off, so Aysa can’t remind you.
             </T>
             <Button label="Turn on notifications" onPress={enableNotifications} />
           </View>

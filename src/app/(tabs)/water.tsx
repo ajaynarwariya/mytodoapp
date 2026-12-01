@@ -52,11 +52,11 @@ export default function Water() {
         </T>
       </Card>
 
-      <SectionTitle>Today's glasses</SectionTitle>
+      <SectionTitle>Today’s glasses</SectionTitle>
       <Card style={{ paddingVertical: 0 }}>
         {today.length === 0 ? (
           <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
-            No glasses yet today. Tap "Add a glass" after you drink.
+            No glasses yet today. Tap “Add a glass” after you drink.
           </T>
         ) : (
           today.map((t, i) => (
