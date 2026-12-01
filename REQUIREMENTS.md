@@ -102,13 +102,20 @@ Every app gets one of three modes, chosen by the user from a list of apps with t
 - Backup export and import
 - Home-screen widget with today's summary
 
+## Safety and reliability
+- **App lock**: fingerprint or PIN to open Aysa; also needed to change Strict apps or turn blocking off
+- **Restart-proof reminders**: after the phone restarts, Aysa sets all reminders again automatically
+- **Battery check**: detects if battery saver is killing Aysa and shows step-by-step fixes for the phone brand
+- **Emergency contact**: one-tap call to a family member from Aysa; never blocked, even in strict mode
+- **"Is everything working?" screen**: status of every permission (notifications, usage access, accessibility, battery) with a fix button for each
+
 ## Build phases
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | App base, Today dashboard, water tracking and smart reminders, settings, welcome setup | ✅ Done |
-| 2 | Screen time + sleep guess (Usage access) | Next |
-| 3 | Strict blocking, eye rest, "phone down" challenges | |
+| 2 | Screen time + sleep guess (Usage access), restart-proof reminders, battery check | Next |
+| 3 | Per-app blocking (strict/gentle/free), eye rest, "phone down" challenges, app lock, emergency contact, "Is everything working?" screen | |
 | 4 | Medicine and refills, doctor visits, meals, steps, weight | |
 | 5 | Work and personal tasks, daily habits and streaks, focus timer, mood | |
 | 6 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
