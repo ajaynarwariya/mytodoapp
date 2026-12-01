@@ -1,17 +1,17 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { GlassSizeChips, IntervalChips, RoutineFields } from '../../components/RoutineFields';
-import { Button, Card, Chips, Row, Screen, SectionTitle, T, Toggle } from '../../components/ui';
-import { canUseAppLock, confirmIdentity } from '../../components/AppLock';
-import { AysaSms, smsAvailable } from '../../../modules/aysa-usage/sms';
-import { askPermission, getPermission, sendTestReminder } from '../../lib/notifications';
-import { useMoney } from '../../store/useMoney';
-import { useAysa, type ThemeChoice } from '../../store/useAysa';
-import { radius, space, type } from '../../theme/tokens';
-import { useTheme } from '../../theme/useTheme';
+import { GlassSizeChips, IntervalChips, RoutineFields } from '../components/RoutineFields';
+import { Button, Card, Chips, Row, Screen, SectionTitle, T, Toggle } from '../components/ui';
+import { canUseAppLock, confirmIdentity } from '../components/AppLock';
+import { AysaSms, smsAvailable } from '../../modules/aysa-usage/sms';
+import { askPermission, getPermission, sendTestReminder } from '../lib/notifications';
+import { useMoney } from '../store/useMoney';
+import { useAysa, type ThemeChoice } from '../store/useAysa';
+import { radius, space, type } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 
 export default function SettingsScreen() {
   const { c } = useTheme();
@@ -52,9 +52,14 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <T v="display" accessibilityRole="header">
-        Settings
-      </T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => router.back()} style={{ width: 44, height: 44, justifyContent: 'center' }}>
+          <ChevronLeft color={c.ink} size={26} strokeWidth={1.75} />
+        </Pressable>
+        <T v="display" accessibilityRole="header" style={{ flex: 1 }}>
+          Settings
+        </T>
+      </View>
 
       <SectionTitle>You</SectionTitle>
       <Card>

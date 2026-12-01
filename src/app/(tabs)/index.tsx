@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, ListChecks, Lock, Pill, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
+import { ChevronRight, ListChecks, Lock, Pill, Settings, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -34,19 +34,29 @@ export default function Today() {
   const spentToday = spentOn(txs, dayFrom, dayTo + 1);
   const month = summarize(txs, monthKey(now));
   const needsSetup =
-    !!status?.native &&
-    (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
+    !!status?.native && (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
 
   return (
     <Screen>
-      <View>
-        <T v="caption" color={c.muted}>
-          {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-        </T>
-        <T v="display" accessibilityRole="header">
-          {greeting(now)}
-          {settings.name ? `, ${settings.name}` : ''}
-        </T>
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <T v="caption" color={c.muted}>
+            {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+          </T>
+          <T v="display" accessibilityRole="header">
+            {greeting(now)}
+            {settings.name ? `, ${settings.name}` : ''}
+          </T>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          hitSlop={8}
+          onPress={() => router.push('/settings')}
+          style={styles.gear}
+        >
+          <Settings color={c.ink} size={24} strokeWidth={1.75} />
+        </Pressable>
       </View>
 
       <Card style={[styles.tip, { backgroundColor: c.brandTint, borderColor: c.brandTint }]}>
@@ -99,7 +109,9 @@ export default function Today() {
             <T v="title">Money today</T>
             <T v="body" color={c.muted}>
               Spent {formatINR(spentToday)}
-              {budgets.monthly > 0 ? ` · ${formatINR(Math.max(0, budgets.monthly - month.spent))} left this month` : ` · ${formatINR(month.spent)} this month`}
+              {budgets.monthly > 0
+                ? ` · ${formatINR(Math.max(0, budgets.monthly - month.spent))} left this month`
+                : ` · ${formatINR(month.spent)} this month`}
               {toReview ? ` · ${toReview} to check` : ''}
             </T>
           </View>
@@ -151,6 +163,8 @@ function Soon({ icon, title, hint, last }: { icon: ReactNode; title: string; hin
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
+  gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   tip: { flexDirection: 'row', gap: space[3], alignItems: 'flex-start' },
   soon: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
   soonIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

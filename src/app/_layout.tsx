@@ -14,6 +14,7 @@ import { AppLock } from '../components/AppLock';
 import { registerBackgroundTask } from '../lib/background';
 import { ACTION_TOOK, setupHealthChannels } from '../lib/healthSync';
 import { setupMoneyChannel } from '../lib/money/sync';
+import { setupFocusChannel } from '../lib/planSync';
 import { dayKey } from '../lib/schedule';
 import { useHealth } from '../store/useHealth';
 import {
@@ -47,6 +48,7 @@ export default function RootLayout() {
     setupPhase2Channels().catch(() => {});
     setupMoneyChannel().catch(() => {});
     setupHealthChannels().catch(() => {});
+    setupFocusChannel().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -72,11 +74,14 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
         <Stack.Protected guard={onboarded}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="settings" />
           <Stack.Screen name="setup" options={{ presentation: 'modal' }} />
           <Stack.Screen name="money-add" options={{ presentation: 'modal' }} />
           <Stack.Screen name="budget" options={{ presentation: 'modal' }} />
           <Stack.Screen name="plan-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="health-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="task-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="breathe" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="welcome" />
@@ -107,6 +112,11 @@ function useNotificationActions(ready: boolean) {
       if (tag === 'aysa-meal' || tag === 'aysa-stand' || tag === 'aysa-appt') {
         Notifications.clearLastNotificationResponse();
         router.navigate({ pathname: '/health', params: { section: tag === 'aysa-meal' ? 'meals' : tag === 'aysa-stand' ? 'steps' : 'doctor' } });
+        return;
+      }
+      if (tag === 'aysa-focus') {
+        Notifications.clearLastNotificationResponse();
+        router.navigate({ pathname: '/plan', params: { section: 'focus' } });
         return;
       }
       if (tag === 'aysa-money') {

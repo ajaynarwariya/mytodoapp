@@ -5,10 +5,12 @@ import { create } from 'zustand';
 import { rescheduleBedtime, rescheduleWater } from './notifications';
 import { checkRefills, refreshSteps, rescheduleHealth } from './healthSync';
 import { importBankSms, rescheduleMoneyReminders } from './money/sync';
+import { evaluateChallenges } from './planSync';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
 import { useHealth } from '../store/useHealth';
 import { useMoney } from '../store/useMoney';
+import { usePlan } from '../store/usePlan';
 
 /** Not persisted: when the next water reminder will fire. */
 export const useNextReminder = create<{ next: Date | null; set: (d: Date | null) => void }>((set) => ({
@@ -23,13 +25,19 @@ export function useHydrated() {
       const a = useAysa.persist.onFinishHydration(onChange);
       const b = useMoney.persist.onFinishHydration(onChange);
       const c = useHealth.persist.onFinishHydration(onChange);
+      const d = usePlan.persist.onFinishHydration(onChange);
       return () => {
         a();
         b();
         c();
+        d();
       };
     },
-    () => useAysa.persist.hasHydrated() && useMoney.persist.hasHydrated() && useHealth.persist.hasHydrated(),
+    () =>
+      useAysa.persist.hasHydrated() &&
+      useMoney.persist.hasHydrated() &&
+      useHealth.persist.hasHydrated() &&
+      usePlan.persist.hasHydrated(),
     () => false,
   );
 }
@@ -59,6 +67,7 @@ export function useReminderSync(enabled: boolean) {
         .catch(() => {});
       refreshSteps().catch(() => {});
       checkRefills().catch(() => {});
+      evaluateChallenges().catch(() => {});
     }, 400);
   };
 

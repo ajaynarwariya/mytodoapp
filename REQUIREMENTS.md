@@ -154,7 +154,7 @@ Payments are made by UPI (GPay, PhonePe, Paytm), cash, debit/credit card and net
 | 3 | 💰 Money core: bank SMS auto-add, manual add, categories, budgets and alerts, charts, search, export; app lock; "Is everything working?" screen | ✅ Built |
 | 4 | 💰 Bills and subscriptions, savings goals, lend and borrow | ✅ Built |
 | 5 | Medicine and refills, doctor visits, meals, steps, weight | ✅ Built |
-| 6 | Work and personal tasks, daily habits and streaks, "phone down" challenges, focus timer, mood | |
+| 6 | Work and personal tasks, daily habits and streaks, "phone down" challenges, focus timer, mood | ✅ Built |
 | 7 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
 | 8 (last) | Per-app blocking (strict/gentle/free), bedtime and focus blocking, emergency unlock, strict mode, emergency contact | |
 
