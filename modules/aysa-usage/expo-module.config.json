@@ -6,7 +6,8 @@
     "modules": [
       "expo.modules.aysausage.AysaUsageModule",
       "expo.modules.aysausage.AysaSmsModule",
-      "expo.modules.aysausage.AysaStepsModule"
+      "expo.modules.aysausage.AysaStepsModule",
+      "expo.modules.aysausage.AysaWidgetModule"
     ]
   }
 }

@@ -1,7 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { afterQuiet, inQuietHours } from './insights';
 import { planWaterReminders } from './schedule';
+import { useLife } from '../store/useLife';
 import { glassesToday, lastGlass } from './water';
 import type { Settings } from '../store/useAysa';
 
@@ -96,8 +98,20 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
     windows: 2,
   });
 
+  // Quiet hours: a reminder that falls inside one moves to its end (duplicates dropped).
+  const quiet = useLife.getState().quietHours;
+  const seen = new Set<number>();
+  const adjusted = plan
+    .map((r) => (inQuietHours(r.at, quiet) ? { ...r, at: afterQuiet(r.at, quiet) } : r))
+    .filter((r) => {
+      const k = Math.round(r.at.getTime() / 60_000);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
   let i = 0;
-  for (const r of plan) {
+  for (const r of adjusted) {
     const body =
       r.kind === 'morning'
         ? `Good morning${settings.name ? `, ${settings.name}` : ''}! Start the day with a glass of water.`
@@ -116,7 +130,7 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
       },
     });
   }
-  return plan[0]?.at ?? null;
+  return adjusted[0]?.at ?? null;
 }
 
 export async function sendTestReminder() {

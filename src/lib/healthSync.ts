@@ -4,7 +4,9 @@ import { Platform } from 'react-native';
 import { AysaSteps } from '../../modules/aysa-usage/steps';
 import { daysLeft, doseKey, sittingTooLong, updateSteps } from './health';
 import { addDays, aysaDayKey, dayKey, formatClock, isAwake } from './schedule';
+import { inQuietHours } from './insights';
 import { useAysa } from '../store/useAysa';
+import { useLife } from '../store/useLife';
 import { useHealth, type MealName } from '../store/useHealth';
 
 export const MED_CHANNEL = 'medicine';
@@ -144,6 +146,7 @@ export async function refreshSteps(now = new Date()) {
   if (
     h.standReminder &&
     workingHours &&
+    !inQuietHours(now, useLife.getState().quietHours) &&
     isAwake(now, settings.wakeTime, settings.sleepTime) &&
     now.getTime() - h.lastStandAt > 60 * 60_000 &&
     sittingTooLong(steps.recent, now)

@@ -6,10 +6,13 @@ import { rescheduleBedtime, rescheduleWater } from './notifications';
 import { checkRefills, refreshSteps, rescheduleHealth } from './healthSync';
 import { importBankSms, rescheduleMoneyReminders } from './money/sync';
 import { evaluateChallenges } from './planSync';
+import { checkBadges, rescheduleReports } from './daily';
+import { collectWidgetGlasses, updateWidget } from './widget';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
 import { useHealth } from '../store/useHealth';
 import { useMoney } from '../store/useMoney';
+import { useLife } from '../store/useLife';
 import { usePlan } from '../store/usePlan';
 
 /** Not persisted: when the next water reminder will fire. */
@@ -26,18 +29,21 @@ export function useHydrated() {
       const b = useMoney.persist.onFinishHydration(onChange);
       const c = useHealth.persist.onFinishHydration(onChange);
       const d = usePlan.persist.onFinishHydration(onChange);
+      const e = useLife.persist.onFinishHydration(onChange);
       return () => {
         a();
         b();
         c();
         d();
+        e();
       };
     },
     () =>
       useAysa.persist.hasHydrated() &&
       useMoney.persist.hasHydrated() &&
       useHealth.persist.hasHydrated() &&
-      usePlan.persist.hasHydrated(),
+      usePlan.persist.hasHydrated() &&
+      useLife.persist.hasHydrated(),
     () => false,
   );
 }
@@ -56,6 +62,8 @@ export function useReminderSync(enabled: boolean) {
   const run = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      collectWidgetGlasses();
+      updateWidget();
       const { settings: s, water: w } = useAysa.getState();
       rescheduleWater(s, w)
         .then(setNext)
@@ -68,6 +76,8 @@ export function useReminderSync(enabled: boolean) {
       refreshSteps().catch(() => {});
       checkRefills().catch(() => {});
       evaluateChallenges().catch(() => {});
+      rescheduleReports().catch(() => {});
+      checkBadges().catch(() => {});
     }, 400);
   };
 

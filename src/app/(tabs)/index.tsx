@@ -1,16 +1,20 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ChevronRight, ListChecks, Lock, Pill, Settings, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ProgressRing } from '../../components/ProgressRing';
 import { SleepCard } from '../../components/SleepCard';
+import { collectDay } from '../../lib/daily';
+import { biggestGap, healthScore, tipFor as scoreTip, type DayData } from '../../lib/insights';
 import { Card, Screen, SectionTitle, T } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
 import { formatINR, monthKey, spentOn, summarize } from '../../lib/money/money';
 import { countUnlocks, formatDuration } from '../../lib/phone';
-import { greeting } from '../../lib/schedule';
+import { aysaDayKey, greeting } from '../../lib/schedule';
 import { tipFor } from '../../lib/tips';
 import { dayRange, useDayUsage, usePhoneStatus } from '../../lib/usePhone';
+import { updateWidget } from '../../lib/widget';
 import { glassesToday } from '../../lib/water';
 import { useAysa } from '../../store/useAysa';
 import { useMoney } from '../../store/useMoney';
@@ -33,6 +37,19 @@ export default function Today() {
   const { from: dayFrom, to: dayTo } = dayRange(0);
   const spentToday = spentOn(txs, dayFrom, dayTo + 1);
   const month = summarize(txs, monthKey(now));
+  const [day, setDay] = useState<DayData | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const s = useAysa.getState().settings;
+      collectDay(aysaDayKey(new Date(), s.wakeTime, s.sleepTime))
+        .then((d) => {
+          setDay(d);
+          updateWidget(d);
+        })
+        .catch(() => {});
+    }, []),
+  );
+  const score = day ? healthScore(day) : null;
   const needsSetup =
     !!status?.native && (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
 
@@ -80,6 +97,21 @@ export default function Today() {
           </Card>
         </Pressable>
       ) : null}
+
+      <Pressable accessibilityRole="button" accessibilityLabel="Open today's report" onPress={() => router.push('/report')}>
+        <Card style={styles.tip}>
+          <ProgressRing size={64} stroke={7} progress={(score?.score ?? 0) / 100}>
+            <T v="task">{score?.score ?? '–'}</T>
+          </ProgressRing>
+          <View style={{ flex: 1 }}>
+            <T v="title">Health score</T>
+            <T v="body" color={c.muted}>
+              {score?.score != null ? scoreTip(biggestGap(score.parts)) : 'Builds up as you log water, sleep and steps today.'}
+            </T>
+          </View>
+          <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+        </Card>
+      </Pressable>
 
       <WaterCard />
 

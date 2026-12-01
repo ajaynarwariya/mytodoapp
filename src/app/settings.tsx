@@ -1,14 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
 import { GlassSizeChips, IntervalChips, RoutineFields } from '../components/RoutineFields';
-import { Button, Card, Chips, Row, Screen, SectionTitle, T, Toggle } from '../components/ui';
+import { Button, Card, Chips, Row, Screen, SectionTitle, Stepper, T, Toggle } from '../components/ui';
 import { canUseAppLock, confirmIdentity } from '../components/AppLock';
 import { AysaSms, smsAvailable } from '../../modules/aysa-usage/sms';
 import { askPermission, getPermission, sendTestReminder } from '../lib/notifications';
 import { useMoney } from '../store/useMoney';
+import { useLife } from '../store/useLife';
+import { clockToMinutes, formatClock, minutesToClock } from '../lib/schedule';
 import { useAysa, type ThemeChoice } from '../store/useAysa';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -21,6 +23,8 @@ export default function SettingsScreen() {
   const smsAutoAdd = useMoney((st) => st.smsAutoAdd);
   const setSmsAutoAdd = useMoney((st) => st.setSmsAutoAdd);
   const [lockMsg, setLockMsg] = useState('');
+  const life = useLife();
+  const [quietLabel, setQuietLabel] = useState('');
 
   const toggleSms = async (on: boolean) => {
     setSmsAutoAdd(on);
@@ -139,6 +143,68 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
+      <SectionTitle>Assistant</SectionTitle>
+      <Card>
+        <Row
+          title="Morning plan"
+          hint="15 minutes after you wake up"
+          right={<Toggle label="Morning plan" value={life.morningPlan} onChange={(v) => life.setReports(v, life.nightReport)} />}
+        />
+        <Row
+          title="Night report"
+          hint="45 minutes before bedtime, with a tip for tomorrow"
+          right={<Toggle label="Night report" value={life.nightReport} onChange={(v) => life.setReports(life.morningPlan, v)} />}
+        />
+        <Row
+          title="Night mode"
+          hint="Dim, warm colours after bedtime"
+          right={<Toggle label="Night mode" value={life.nightMode} onChange={life.setNightMode} />}
+          last
+        />
+      </Card>
+
+      <SectionTitle>Quiet hours</SectionTitle>
+      <Card style={{ gap: space[3] }}>
+        <T v="body" color={c.muted}>
+          No water, eye-rest or stand-up nudges during these times, e.g. meetings or prayer. Sleep time is always quiet.
+        </T>
+        {life.quietHours.map((q, i) => {
+          const set = (patch: Partial<typeof q>) => life.setQuietHours(life.quietHours.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+          return (
+            <View key={i} style={{ gap: space[2], borderTopWidth: i ? 1 : 0, borderTopColor: c.line, paddingTop: i ? space[3] : 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                <T v="task" style={{ flex: 1 }}>
+                  {q.label}
+                </T>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${q.label}`} hitSlop={10} onPress={() => life.setQuietHours(life.quietHours.filter((_, j) => j !== i))}>
+                  <Trash2 color={c.muted} size={18} strokeWidth={1.75} />
+                </Pressable>
+              </View>
+              <Row title="From" right={<Stepper label={`${q.label} start`} value={formatClock(q.from)} onMinus={() => set({ from: minutesToClock(clockToMinutes(q.from) - 15) })} onPlus={() => set({ from: minutesToClock(clockToMinutes(q.from) + 15) })} />} />
+              <Row title="To" right={<Stepper label={`${q.label} end`} value={formatClock(q.to)} onMinus={() => set({ to: minutesToClock(clockToMinutes(q.to) - 15) })} onPlus={() => set({ to: minutesToClock(clockToMinutes(q.to) + 15) })} />} last />
+            </View>
+          );
+        })}
+        <View style={{ flexDirection: 'row', gap: space[2] }}>
+          <TextInput
+            accessibilityLabel="Quiet hours name"
+            value={quietLabel}
+            onChangeText={setQuietLabel}
+            placeholder="e.g. Office meeting"
+            placeholderTextColor={c.muted}
+            style={[type.task, { flex: 1, color: c.ink, borderColor: c.line, borderWidth: 1, borderRadius: radius.md, padding: space[3] }]}
+          />
+          <Button
+            label="Add"
+            disabled={!quietLabel.trim()}
+            onPress={() => {
+              life.setQuietHours([...life.quietHours, { label: quietLabel.trim(), from: '13:00', to: '14:00' }]);
+              setQuietLabel('');
+            }}
+          />
+        </View>
+      </Card>
+
       <SectionTitle>Money and privacy</SectionTitle>
       <Card style={{ gap: space[2] }}>
         {smsAvailable ? (
@@ -173,6 +239,18 @@ export default function SettingsScreen() {
         </Card>
       </Pressable>
 
+      <Pressable accessibilityRole="button" onPress={() => router.push('/backup')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <T v="task">Backup and restore</T>
+            <T v="caption" color={c.muted}>
+              Save all your data to a file, or bring it back on a new phone
+            </T>
+          </View>
+          <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+        </Card>
+      </Pressable>
+
       <SectionTitle>Appearance</SectionTitle>
       <Card style={{ gap: space[2] }}>
         <T v="label" color={c.muted}>
@@ -190,7 +268,7 @@ export default function SettingsScreen() {
       </Card>
 
       <T v="caption" color={c.muted} style={{ textAlign: 'center' }}>
-        Aysa · version 0.3 (phase 3) · Your data stays on this phone
+        Aysa · version 0.7 · Your data stays on this phone
       </T>
     </Screen>
   );

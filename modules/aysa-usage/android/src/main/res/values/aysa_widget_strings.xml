@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="aysa_widget_description">Today\'s water, steps, health score and next task</string>
+  <string name="aysa_widget_add_glass">+ Glass</string>
+</resources>

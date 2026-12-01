@@ -34,6 +34,23 @@ export const palettes = {
     danger: '#f97066',
     fabShadow: 'rgba(0,0,0,0.5)',
   },
+  // After bedtime: very dim, warm (amber instead of teal, no bright whites). Text still passes 4.5:1.
+  night: {
+    surface: '#0b0907',
+    card: '#15110d',
+    ink: '#d9c7ae',
+    muted: '#9a8670',
+    line: '#2a2219',
+    brand: '#d19a4e',
+    onBrand: '#1a1208',
+    brandTint: '#2b2014',
+    sun: '#c98a3c',
+    priorityHigh: '#e0876a',
+    priorityMedium: '#d4b061',
+    priorityLow: '#9a8670',
+    danger: '#e07a6a',
+    fabShadow: 'rgba(0,0,0,0.6)',
+  },
 } as const;
 
 export type Colors = { [K in keyof typeof palettes.light]: string };

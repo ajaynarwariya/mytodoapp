@@ -15,6 +15,7 @@ import { registerBackgroundTask } from '../lib/background';
 import { ACTION_TOOK, setupHealthChannels } from '../lib/healthSync';
 import { setupMoneyChannel } from '../lib/money/sync';
 import { setupFocusChannel } from '../lib/planSync';
+import { setupReportChannel } from '../lib/daily';
 import { dayKey } from '../lib/schedule';
 import { useHealth } from '../store/useHealth';
 import {
@@ -49,6 +50,7 @@ export default function RootLayout() {
     setupMoneyChannel().catch(() => {});
     setupHealthChannels().catch(() => {});
     setupFocusChannel().catch(() => {});
+    setupReportChannel().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -82,6 +84,9 @@ export default function RootLayout() {
           <Stack.Screen name="health-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="task-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="breathe" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="report" />
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="backup" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="welcome" />
@@ -112,6 +117,11 @@ function useNotificationActions(ready: boolean) {
       if (tag === 'aysa-meal' || tag === 'aysa-stand' || tag === 'aysa-appt') {
         Notifications.clearLastNotificationResponse();
         router.navigate({ pathname: '/health', params: { section: tag === 'aysa-meal' ? 'meals' : tag === 'aysa-stand' ? 'steps' : 'doctor' } });
+        return;
+      }
+      if (tag === 'aysa-report' || tag === 'aysa-badge') {
+        Notifications.clearLastNotificationResponse();
+        router.navigate('/report');
         return;
       }
       if (tag === 'aysa-focus') {
