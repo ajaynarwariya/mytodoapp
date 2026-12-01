@@ -1,0 +1,60 @@
+import * as BackgroundTask from 'expo-background-task';
+import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
+
+import { AysaUsage } from '../../modules/aysa-usage';
+import { rescheduleBedtime, rescheduleWater, showEyeRest } from './notifications';
+import { continuousUseMinutes } from './phone';
+import { isAwake } from './schedule';
+import { refreshSleepGuess } from './sleep';
+import { useAysa } from '../store/useAysa';
+
+export const AYSA_TASK = 'aysa-background';
+
+/** Remind to rest the eyes after long continuous use, at most once per session. */
+export async function checkEyeRest(now = Date.now()): Promise<void> {
+  const { settings, lastEyeRestAt, setLastEyeRestAt } = useAysa.getState();
+  if (!settings.eyeRest || !AysaUsage.hasUsageAccess()) return;
+  if (!isAwake(new Date(now), settings.wakeTime, settings.sleepTime)) return;
+  const events = await AysaUsage.getScreenEvents(now - 6 * 60 * 60_000, now);
+  const mins = continuousUseMinutes(events, now);
+  if (mins < settings.eyeRestMin) return;
+  // Not again until another full stretch of use has passed.
+  if (now - lastEyeRestAt < settings.eyeRestMin * 60_000) return;
+  await showEyeRest(mins);
+  setLastEyeRestAt(now);
+}
+
+/** Everything Aysa does in the background. Also called when the app opens. */
+export async function runAysaChecks(): Promise<void> {
+  const st = useAysa.getState();
+  if (!st.onboarded) return;
+  await Promise.allSettled([
+    rescheduleWater(st.settings, st.water),
+    rescheduleBedtime(st.settings),
+    refreshSleepGuess(),
+    checkEyeRest(),
+  ]);
+}
+
+// Must be defined at the top level so Android can run it when the app is closed.
+if (Platform.OS === 'android') {
+  TaskManager.defineTask(AYSA_TASK, async () => {
+    try {
+      // The app may have been closed: load saved data first.
+      if (!useAysa.persist.hasHydrated()) await useAysa.persist.rehydrate();
+      await runAysaChecks();
+      return BackgroundTask.BackgroundTaskResult.Success;
+    } catch {
+      return BackgroundTask.BackgroundTaskResult.Failed;
+    }
+  });
+}
+
+export async function registerBackgroundTask(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const status = await BackgroundTask.getStatusAsync();
+  if (status !== BackgroundTask.BackgroundTaskStatus.Available) return;
+  if (await TaskManager.isTaskRegisteredAsync(AYSA_TASK)) return;
+  await BackgroundTask.registerTaskAsync(AYSA_TASK, { minimumInterval: 15 });
+}

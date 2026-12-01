@@ -2,7 +2,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 
-import { rescheduleWater } from './notifications';
+import { rescheduleBedtime, rescheduleWater } from './notifications';
+import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
 
 /** Not persisted: when the next water reminder will fire. */
@@ -23,6 +24,7 @@ export function useHydrated() {
 /**
  * Keeps scheduled water reminders in step with the data:
  * after each glass, each settings change, and whenever the app comes back to the front.
+ * Also keeps the bedtime reminder current and updates last night's sleep guess.
  */
 export function useReminderSync(enabled: boolean) {
   const settings = useAysa((s) => s.settings);
@@ -37,6 +39,8 @@ export function useReminderSync(enabled: boolean) {
       rescheduleWater(s, w)
         .then(setNext)
         .catch(() => setNext(null));
+      rescheduleBedtime(s).catch(() => {});
+      refreshSleepGuess().catch(() => {});
     }, 400);
   };
 

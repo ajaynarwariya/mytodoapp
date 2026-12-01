@@ -135,3 +135,65 @@ export async function sendTestReminder() {
     },
   });
 }
+
+// ---------- Sleep and eye rest ----------
+
+export const SLEEP_CHANNEL = 'sleep';
+export const EYES_CHANNEL = 'eyes';
+const BEDTIME_TAG = 'aysa-bedtime';
+
+export async function setupPhase2Channels() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(SLEEP_CHANNEL, {
+    name: 'Bedtime',
+    description: 'Reminds you 30 minutes before bedtime',
+    // eslint-disable-next-line import/namespace
+    importance: Notifications.AndroidImportance.HIGH,
+  });
+  await Notifications.setNotificationChannelAsync(EYES_CHANNEL, {
+    name: 'Eye rest',
+    description: 'A nudge to rest your eyes after long phone use',
+    // eslint-disable-next-line import/namespace
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+}
+
+/** One daily reminder, 30 minutes before bedtime. */
+export async function rescheduleBedtime(settings: Settings): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    all
+      .filter((n) => n.content.data?.tag === BEDTIME_TAG)
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+  if (!settings.bedtimeReminder) return;
+  if ((await getPermission()) !== 'granted') return;
+  const [h, m] = settings.sleepTime.split(':').map(Number);
+  const total = (((h * 60 + m - 30) % 1440) + 1440) % 1440;
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Aysa · Bedtime in 30 minutes',
+      body: 'Time to wind down. Put the phone away, dim the lights, and get ready for sleep. 🌙',
+      data: { tag: BEDTIME_TAG },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DAILY,
+      hour: Math.floor(total / 60),
+      minute: total % 60,
+      channelId: SLEEP_CHANNEL,
+    },
+  });
+}
+
+export async function showEyeRest(minutes: number) {
+  if (Platform.OS === 'web') return;
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Aysa · Rest your eyes 👀',
+      body: `You've been on your phone for ${minutes} minutes. Look at something far away for 20 seconds.`,
+      data: { tag: 'aysa-eyes' },
+    },
+    trigger: { channelId: EYES_CHANNEL },
+  });
+}

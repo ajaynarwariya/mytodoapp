@@ -1,6 +1,7 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
 import { GlassSizeChips, IntervalChips, RoutineFields } from '../../components/RoutineFields';
 import { Button, Card, Chips, Row, Screen, SectionTitle, T, Toggle } from '../../components/ui';
@@ -83,6 +84,46 @@ export default function SettingsScreen() {
         )}
       </Card>
 
+      <SectionTitle>Sleep and eyes</SectionTitle>
+      <Card style={{ gap: space[4] }}>
+        <Row
+          title="Bedtime reminder"
+          hint="30 minutes before your bedtime"
+          right={<Toggle label="Bedtime reminder" value={s.bedtimeReminder} onChange={(bedtimeReminder) => update({ bedtimeReminder })} />}
+        />
+        <Row
+          title="Eye rest"
+          hint="A nudge after long phone use (needs usage access)"
+          right={<Toggle label="Eye rest" value={s.eyeRest} onChange={(eyeRest) => update({ eyeRest })} />}
+          last
+        />
+        <View style={{ gap: space[2], opacity: s.eyeRest ? 1 : 0.5 }}>
+          <T v="label" color={c.muted}>
+            REMIND ME AFTER CONTINUOUS USE OF
+          </T>
+          <Chips
+            options={[20, 30, 45, 60].map((m) => ({ label: `${m} min`, value: m }))}
+            value={s.eyeRestMin}
+            onChange={(eyeRestMin) => update({ eyeRestMin })}
+          />
+          <T v="caption" color={c.muted}>
+            Android checks about every 15 minutes, so the nudge can come a little later.
+          </T>
+        </View>
+      </Card>
+
+      <Pressable accessibilityRole="button" onPress={() => router.push('/setup')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <T v="task">Phone setup</T>
+            <T v="caption" color={c.muted}>
+              Permissions and battery settings that keep Aysa working
+            </T>
+          </View>
+          <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+        </Card>
+      </Pressable>
+
       <SectionTitle>Appearance</SectionTitle>
       <Card style={{ gap: space[2] }}>
         <T v="label" color={c.muted}>
@@ -100,7 +141,7 @@ export default function SettingsScreen() {
       </Card>
 
       <T v="caption" color={c.muted} style={{ textAlign: 'center' }}>
-        Aysa · version 0.1 (phase 1) · Your data stays on this phone
+        Aysa · version 0.2 (phase 2) · Your data stays on this phone
       </T>
     </Screen>
   );

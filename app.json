@@ -42,7 +42,8 @@
           "color": "#0F6B5C",
           "icon": "./assets/notification-icon.png"
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "scheme": "aysa",
     "experiments": {

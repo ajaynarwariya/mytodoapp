@@ -15,6 +15,16 @@ export interface Settings {
   waterReminders: boolean;
   waterIntervalMin: number;
   theme: ThemeChoice;
+  bedtimeReminder: boolean;
+  eyeRest: boolean;
+  eyeRestMin: number;
+}
+
+export interface SleepEntry {
+  start: number; // fell asleep (ms)
+  end: number; // woke up (ms)
+  confirmed: boolean;
+  source: 'guess' | 'manual';
 }
 
 export interface AysaState {
@@ -22,11 +32,20 @@ export interface AysaState {
   /** Water log: timestamps (ms) of every glass, newest last. */
   water: number[];
   onboarded: boolean;
+  /** Sleep per morning, keyed by the day you woke up ("2026-12-02"). */
+  sleep: Record<string, SleepEntry>;
+  /** User ticked "I turned on Autostart" (it cannot be detected). */
+  autostartDone: boolean;
+  /** Last eye-rest reminder, to avoid repeats. */
+  lastEyeRestAt: number;
 
   updateSettings: (patch: Partial<Settings>) => void;
   addGlass: (at?: number) => void;
   removeGlass: (at: number) => void;
   setOnboarded: () => void;
+  setSleep: (day: string, entry: SleepEntry) => void;
+  setAutostartDone: (v: boolean) => void;
+  setLastEyeRestAt: (t: number) => void;
 }
 
 export const defaultSettings: Settings = {
@@ -38,6 +57,9 @@ export const defaultSettings: Settings = {
   waterReminders: true,
   waterIntervalMin: 90,
   theme: 'system',
+  bedtimeReminder: true,
+  eyeRest: true,
+  eyeRestMin: 20,
 };
 
 /** Keep about a year of water history. */
@@ -49,6 +71,9 @@ export const useAysa = create<AysaState>()(
       settings: defaultSettings,
       water: [],
       onboarded: false,
+      sleep: {},
+      autostartDone: false,
+      lastEyeRestAt: 0,
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       addGlass: (at = Date.now()) =>
@@ -62,12 +87,29 @@ export const useAysa = create<AysaState>()(
           return { water };
         }),
       setOnboarded: () => set({ onboarded: true }),
+      setSleep: (day, entry) =>
+        set((s) => {
+          // Keep about a year of nights.
+          const keys = Object.keys(s.sleep).sort();
+          const sleep = { ...s.sleep, [day]: entry };
+          if (keys.length > 400) delete sleep[keys[0]];
+          return { sleep };
+        }),
+      setAutostartDone: (autostartDone) => set({ autostartDone }),
+      setLastEyeRestAt: (lastEyeRestAt) => set({ lastEyeRestAt }),
     }),
     {
       name: 'aysa-v1',
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ settings: s.settings, water: s.water, onboarded: s.onboarded }),
+      partialize: (s) => ({
+        settings: s.settings,
+        water: s.water,
+        onboarded: s.onboarded,
+        sleep: s.sleep,
+        autostartDone: s.autostartDone,
+        lastEyeRestAt: s.lastEyeRestAt,
+      }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AysaState>;
         return { ...current, ...p, settings: { ...defaultSettings, ...p.settings } };

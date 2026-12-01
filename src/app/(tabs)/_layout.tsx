@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Droplet, House, Settings } from 'lucide-react-native';
+import { Droplet, House, Settings, Smartphone } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts } from '../../theme/tokens';
@@ -32,6 +32,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="water"
         options={{ title: 'Water', tabBarIcon: ({ color, size }) => <Droplet color={color} size={size} strokeWidth={1.75} /> }}
+      />
+      <Tabs.Screen
+        name="phone"
+        options={{ title: 'Phone', tabBarIcon: ({ color, size }) => <Smartphone color={color} size={size} strokeWidth={1.75} /> }}
       />
       <Tabs.Screen
         name="settings"

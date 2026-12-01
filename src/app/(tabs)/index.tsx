@@ -1,11 +1,15 @@
-import { Footprints, Moon, Pill, Smartphone, Sparkles } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ChevronRight, ListChecks, Lock, Pill, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SleepCard } from '../../components/SleepCard';
 import { Card, Screen, SectionTitle, T } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
-import { formatClock, greeting } from '../../lib/schedule';
+import { countUnlocks, formatDuration } from '../../lib/phone';
+import { greeting } from '../../lib/schedule';
 import { tipFor } from '../../lib/tips';
+import { dayRange, useDayUsage, usePhoneStatus } from '../../lib/usePhone';
 import { glassesToday } from '../../lib/water';
 import { useAysa } from '../../store/useAysa';
 import { radius, space } from '../../theme/tokens';
@@ -17,6 +21,13 @@ export default function Today() {
   const water = useAysa((s) => s.water);
   const now = new Date();
   const count = glassesToday(water, settings, now).length;
+  const autostartDone = useAysa((s) => s.autostartDone);
+  const { status } = usePhoneStatus();
+  const usageAccess = !!status?.usageAccess;
+  const { data: phone } = useDayUsage(0, usageAccess);
+  const needsSetup =
+    !!status?.native &&
+    (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
 
   return (
     <Screen>
@@ -37,29 +48,63 @@ export default function Today() {
         </T>
       </Card>
 
+      {needsSetup ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/setup')}>
+          <Card style={[styles.tip, { borderColor: c.sun }]}>
+            <ShieldAlert color={c.priorityHigh} size={22} strokeWidth={1.75} />
+            <View style={{ flex: 1 }}>
+              <T v="task">Finish phone setup</T>
+              <T v="caption" color={c.muted}>
+                A few settings keep reminders and tracking working
+              </T>
+            </View>
+            <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+          </Card>
+        </Pressable>
+      ) : null}
+
       <WaterCard />
+
+      <SleepCard usageAccess={usageAccess} />
+
+      <Pressable accessibilityRole="button" onPress={() => router.navigate('/phone')}>
+        <Card style={styles.tip}>
+          <Smartphone color={c.brand} size={22} strokeWidth={1.75} />
+          <View style={{ flex: 1 }}>
+            <T v="title">Phone today</T>
+            <T v="body" color={c.muted}>
+              {!usageAccess
+                ? 'See your screen time and which apps you use'
+                : phone
+                  ? `${formatDuration(phone.totalMs)} · ${countUnlocks(phone.events, dayRange(0).from, dayRange(0).to)} unlocks${phone.apps[0] ? ` · most: ${phone.apps[0].label}` : ''}`
+                  : 'Loading…'}
+            </T>
+          </View>
+          <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+        </Card>
+      </Pressable>
 
       <SectionTitle>Coming next</SectionTitle>
       <Card style={{ paddingVertical: 0 }}>
         <Soon
-          icon={<Moon color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Sleep"
-          hint={`Bedtime ${formatClock(settings.sleepTime)} · auto sleep tracking in phase 2`}
-        />
-        <Soon
-          icon={<Smartphone color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Screen time & app limits"
-          hint="Which apps you use, and strict blocking · phase 2–3"
+          icon={<Wallet color={c.muted} size={22} strokeWidth={1.75} />}
+          title="Money"
+          hint="Expenses from bank SMS, budgets, bills · next"
         />
         <Soon
           icon={<Pill color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Medicine & meals"
-          hint="Reminders with a Taken button · phase 4"
+          title="Medicine, meals & steps"
+          hint="Reminders with a Taken button, daily steps"
         />
         <Soon
-          icon={<Footprints color={c.muted} size={22} strokeWidth={1.75} />}
-          title="Steps"
-          hint="Daily steps and stand-up nudges · phase 4"
+          icon={<ListChecks color={c.muted} size={22} strokeWidth={1.75} />}
+          title="Tasks & habits"
+          hint="Work and personal tasks, streaks, focus timer"
+        />
+        <Soon
+          icon={<Lock color={c.muted} size={22} strokeWidth={1.75} />}
+          title="App limits & blocking"
+          hint="Strict, gentle or free per app · last phase"
           last
         />
       </Card>

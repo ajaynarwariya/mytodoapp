@@ -10,7 +10,13 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ACTION_DRANK, configureNotifications, setupChannelsAndCategories } from '../lib/notifications';
+import { registerBackgroundTask } from '../lib/background';
+import {
+  ACTION_DRANK,
+  configureNotifications,
+  setupChannelsAndCategories,
+  setupPhase2Channels,
+} from '../lib/notifications';
 import { useHydrated, useReminderSync } from '../lib/useReminderSync';
 import { useAysa } from '../store/useAysa';
 import { useTheme } from '../theme/useTheme';
@@ -33,7 +39,12 @@ export default function RootLayout() {
 
   useEffect(() => {
     setupChannelsAndCategories().catch(() => {});
+    setupPhase2Channels().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (ready && onboarded) registerBackgroundTask().catch(() => {});
+  }, [ready, onboarded]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(c.surface).catch(() => {});
@@ -54,6 +65,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
         <Stack.Protected guard={onboarded}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="setup" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="welcome" />

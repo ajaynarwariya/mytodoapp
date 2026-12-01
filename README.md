@@ -13,6 +13,17 @@ See [REQUIREMENTS.md](REQUIREMENTS.md) for the full feature list and build phase
 - **Settings**: routine, reminder timing, glass size, light/dark/system theme, test reminder
 - Data is saved on the phone only
 
+## Phase 2
+
+- **Phone** tab: screen time today and yesterday, unlocks, per-app time with icons, 7-day chart (needs Android "Usage access")
+- **Sleep guess** from when you stopped and started using the phone, with a morning "Is this right?" card and manual fix
+- **Bedtime reminder** 30 minutes before bedtime
+- **Eye rest** nudge after long continuous use (checked by a background job about every 15 minutes)
+- **Phone setup** screen: notifications, usage access, battery restriction and brand-specific autostart steps
+- Reminders survive a phone restart (handled by expo-notifications) and are refreshed by the background job
+
+Screen time uses a small local native module in `modules/aysa-usage` (Kotlin, Android UsageStatsManager).
+
 ## Project layout
 
 ```

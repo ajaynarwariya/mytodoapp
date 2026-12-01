@@ -150,8 +150,8 @@ Payments are made by UPI (GPay, PhonePe, Paytm), cash, debit/credit card and net
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | App base, Today dashboard, water tracking and smart reminders, settings, welcome setup | ✅ Done |
-| 2 | Screen time + sleep guess (Usage access), eye rest, restart-proof reminders, battery check | Next |
-| 3 | 💰 Money core: bank SMS auto-add, manual add, categories, budgets and alerts, charts, search, export; app lock; "Is everything working?" screen | |
+| 2 | Screen time + sleep guess (Usage access), eye rest, restart-proof reminders, battery check | ✅ Built, testing on phone |
+| 3 | 💰 Money core: bank SMS auto-add, manual add, categories, budgets and alerts, charts, search, export; app lock; "Is everything working?" screen | Next |
 | 4 | 💰 Bills and subscriptions, savings goals, lend and borrow | |
 | 5 | Medicine and refills, doctor visits, meals, steps, weight | |
 | 6 | Work and personal tasks, daily habits and streaks, "phone down" challenges, focus timer, mood | |
