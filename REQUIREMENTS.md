@@ -37,6 +37,13 @@ Aysa is a personal health and work assistant for one person's Android phone. It 
 ### Mood and stress
 - One-tap daily mood (5 faces); 1-minute breathing exercise
 
+### Weight and body
+- Log weight (weekly is enough), see a chart over time
+
+### Doctor visits and medicine refills
+- "Medicine runs out in 3 days" based on pills left and dose
+- Appointment reminders ("Checkup on 15 Jan")
+
 ## Phone
 
 ### Screen time
@@ -52,19 +59,38 @@ Aysa is a personal health and work assistant for one person's Android phone. It 
 - Strict mode: raising a limit only takes effect tomorrow; turning Aysa off needs a 5-minute wait
 - Needs Accessibility permission and a foreground service; guide the user through "Autostart" and "No battery restriction" on Xiaomi, Oppo, Vivo, Realme and Samsung
 
-## Work
+### Eye rest
+- After 20 minutes of continuous phone use: "Look at something far away for 20 seconds"
+
+### "Phone down" challenges
+- e.g. no phone for the first 30 min after waking, no phone during meals, no phone in the last hour before bed
+- Aysa tracks whether you kept the challenge (from usage data)
+
+## Work and personal tasks
 - Tasks with priority (high/medium/low), category, notes
+- Personal tasks too, not only work: home, bills, calls
 - Focus timer (25 min work / 5 min break)
 - Daily work plan
+
+### Daily habits and streaks
+- Your own habits that repeat every day (e.g. "Morning walk", "Read 10 pages")
+- 🔥 streak per habit; a missed day simply restarts the streak, no shaming
 
 ## Assistant
 - Morning plan: last night's sleep, today's tasks, water goal, medicine times
 - Night report: water, sleep, steps, screen time, mood, plus one tip for tomorrow
 - Weekly history and charts
+- **Daily health score** out of 100 from water, sleep, steps, screen time and mood
+- **Weekly goals**, e.g. "Sleep before 11 PM on 5 nights this week"
+- **Calendar view**: tap any past day to see everything from that day
+- **Quick journal**: one line a day, "How was today?"
+- **Badges**, e.g. "7 days of water goal", "First week under 3 h screen time"
 
 ## Everywhere
 - Every reminder type has its own on/off switch and timing
 - All reminders stay quiet during sleep time
+- **Smart quiet hours**: no reminders during meetings, prayer time or focus time (user-defined)
+- **Night mode**: extra dim, warm colours after bedtime
 - Light, dark or same-as-phone theme
 - Backup export and import
 - Home-screen widget with today's summary
@@ -75,7 +101,19 @@ Aysa is a personal health and work assistant for one person's Android phone. It 
 |---|---|---|
 | 1 | App base, Today dashboard, water tracking and smart reminders, settings, welcome setup | ✅ Done |
 | 2 | Screen time + sleep guess (Usage access) | Next |
-| 3 | Strict blocking | |
-| 4 | Medicine, meals, steps | |
-| 5 | Work tasks + focus timer, mood | |
-| 6 | Morning plan, night report, history charts, widget, backup | |
+| 3 | Strict blocking, eye rest, "phone down" challenges | |
+| 4 | Medicine and refills, doctor visits, meals, steps, weight | |
+| 5 | Work and personal tasks, daily habits and streaks, focus timer, mood | |
+| 6 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
+
+## Later (optional)
+
+- AI chat assistant (needs internet and a small cost per use)
+- Smartwatch sleep and steps via Health Connect
+- Hindi language
+- Family or partner sharing (needs internet and accounts)
+
+## Not planned
+
+- Calorie counting (too much typing every day)
+- Ads, accounts or logins
