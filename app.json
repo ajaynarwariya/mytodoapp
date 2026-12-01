@@ -47,6 +47,17 @@
     "scheme": "aysa",
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "ajay-aysas-team",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bea46ed7-f9bd-457a-9fa4-8ee18ae7650e"
+      }
     }
   }
 }
