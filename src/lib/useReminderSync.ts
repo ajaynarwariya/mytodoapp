@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { rescheduleBedtime, rescheduleWater } from './notifications';
-import { importBankSms } from './money/sync';
+import { importBankSms, rescheduleMoneyReminders } from './money/sync';
 import { refreshSleepGuess } from './sleep';
 import { useAysa } from '../store/useAysa';
 import { useMoney } from '../store/useMoney';
@@ -50,7 +50,9 @@ export function useReminderSync(enabled: boolean) {
         .catch(() => setNext(null));
       rescheduleBedtime(s).catch(() => {});
       refreshSleepGuess().catch(() => {});
-      importBankSms().catch(() => {});
+      importBankSms()
+        .then(() => rescheduleMoneyReminders())
+        .catch(() => {});
     }, 400);
   };
 

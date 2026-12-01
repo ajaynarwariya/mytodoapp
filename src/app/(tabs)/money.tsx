@@ -6,7 +6,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Bar, CategoryIcon, CategoryPicker, TxRow } from '../../components/money';
-import { Button, Card, Screen, SectionTitle, T } from '../../components/ui';
+import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
+import { Button, Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
 import { AysaSms, smsAvailable } from '../../../modules/aysa-usage/sms';
 import {
   EXPENSE_CATEGORIES,
@@ -34,6 +35,7 @@ export default function Money() {
   const [query, setQuery] = useState('');
   const [smsOk, setSmsOk] = useState(AysaSms.hasPermission());
   const [showAll, setShowAll] = useState(false);
+  const [section, setSection] = useState<'spending' | 'bills' | 'goals' | 'lend'>('spending');
 
   useFocusEffect(
     useCallback(() => {
@@ -84,6 +86,23 @@ export default function Money() {
         </T>
         <Button label="Add" icon={<Plus color={c.onBrand} size={18} strokeWidth={2} />} onPress={() => router.push('/money-add')} />
       </View>
+
+      <Chips
+        options={[
+          { label: 'Spending', value: 'spending' as const },
+          { label: 'Bills', value: 'bills' as const },
+          { label: 'Goals', value: 'goals' as const },
+          { label: 'Lend', value: 'lend' as const },
+        ]}
+        value={section}
+        onChange={setSection}
+      />
+
+      {section === 'bills' ? <BillsSection /> : null}
+      {section === 'goals' ? <GoalsSection /> : null}
+      {section === 'lend' ? <LendSection /> : null}
+      {section !== 'spending' ? null : (
+        <>
 
       <View style={styles.month}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={10} onPress={() => setMonth(shiftMonth(month, -1))} style={styles.arrow}>
@@ -228,6 +247,8 @@ export default function Money() {
       </Card>
       {!showAll && list.length > shown.length ? <Button kind="outline" label={`Show all ${list.length}`} onPress={() => setShowAll(true)} /> : null}
       {list.length && Platform.OS !== 'web' ? <Button kind="text" label="Export this month to Excel (CSV)" onPress={exportCsv} /> : null}
+        </>
+      )}
     </Screen>
   );
 }

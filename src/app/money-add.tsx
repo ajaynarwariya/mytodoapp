@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { CategoryPicker, METHOD_LABEL } from '../components/money';
 import { Button, Card, Chips, Screen, Stepper, T } from '../components/ui';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, guessCategory, type PayMethod, type Tx, type TxType } from '../lib/money/money';
-import { checkBudgets } from '../lib/money/sync';
+import { autoMarkBills, checkBudgets, rescheduleMoneyReminders } from '../lib/money/sync';
 import { addDays, dayKey } from '../lib/schedule';
 import { newId, useMoney } from '../store/useMoney';
 import { radius, space, type } from '../theme/tokens';
@@ -66,6 +66,8 @@ export default function MoneyAdd() {
       const t = { id: newId(), ...patch };
       addTx(t);
       if (t.merchant) review(t.id, category);
+      autoMarkBills([t]);
+      rescheduleMoneyReminders().catch(() => {});
     }
     checkBudgets().catch(() => {});
     router.back();

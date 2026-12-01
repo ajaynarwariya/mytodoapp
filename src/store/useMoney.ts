@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { normalizeMerchant, type Budgets, type Tx } from '../lib/money/money';
+import type { Bill, Debt, Goal } from '../lib/money/plans';
 
 export interface MoneyState {
   txs: Tx[];
@@ -14,6 +15,9 @@ export interface MoneyState {
   lastSmsDate: number;
   /** Budget alerts already sent ("2026-12|Food|80"). */
   alertsSent: string[];
+  bills: Bill[];
+  goals: Goal[];
+  debts: Debt[];
 
   addTx: (t: Tx) => void;
   addMany: (ts: Tx[]) => void;
@@ -25,6 +29,17 @@ export interface MoneyState {
   setSmsAutoAdd: (v: boolean) => void;
   setLastSmsDate: (t: number) => void;
   markAlertsSent: (keys: string[]) => void;
+  saveBill: (b: Bill) => void;
+  deleteBill: (id: string) => void;
+  markBillPaid: (id: string, period: string, paid: boolean) => void;
+  saveGoal: (g: Goal) => void;
+  deleteGoal: (id: string) => void;
+  saveDebt: (d: Debt) => void;
+  deleteDebt: (id: string) => void;
+}
+
+function upsert<T extends { id: string }>(list: T[], item: T): T[] {
+  return list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
 }
 
 const MAX_TXS = 10_000;
@@ -38,6 +53,9 @@ export const useMoney = create<MoneyState>()(
       smsAutoAdd: true,
       lastSmsDate: 0,
       alertsSent: [],
+      bills: [],
+      goals: [],
+      debts: [],
 
       addTx: (t) => set((s) => ({ txs: [...s.txs, t].sort((a, b) => b.date - a.date).slice(0, MAX_TXS) })),
       addMany: (ts) => set((s) => ({ txs: [...s.txs, ...ts].sort((a, b) => b.date - a.date).slice(0, MAX_TXS) })),
@@ -56,6 +74,18 @@ export const useMoney = create<MoneyState>()(
       setSmsAutoAdd: (smsAutoAdd) => set({ smsAutoAdd }),
       setLastSmsDate: (lastSmsDate) => set({ lastSmsDate }),
       markAlertsSent: (keys) => set((s) => ({ alertsSent: [...s.alertsSent, ...keys].slice(-200) })),
+      saveBill: (b) => set((s) => ({ bills: upsert(s.bills, b) })),
+      deleteBill: (id) => set((s) => ({ bills: s.bills.filter((b) => b.id !== id) })),
+      markBillPaid: (id, period, paid) =>
+        set((s) => ({
+          bills: s.bills.map((b) =>
+            b.id !== id ? b : { ...b, paid: paid ? [...new Set([...b.paid, period])].slice(-36) : b.paid.filter((p) => p !== period) },
+          ),
+        })),
+      saveGoal: (g) => set((s) => ({ goals: upsert(s.goals, g) })),
+      deleteGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
+      saveDebt: (d) => set((s) => ({ debts: upsert(s.debts, d) })),
+      deleteDebt: (id) => set((s) => ({ debts: s.debts.filter((d) => d.id !== id) })),
     }),
     {
       name: 'aysa-money-v1',
@@ -68,7 +98,11 @@ export const useMoney = create<MoneyState>()(
         smsAutoAdd: s.smsAutoAdd,
         lastSmsDate: s.lastSmsDate,
         alertsSent: s.alertsSent,
+        bills: s.bills,
+        goals: s.goals,
+        debts: s.debts,
       }),
+      merge: (persisted, current) => ({ ...current, ...((persisted ?? {}) as Partial<MoneyState>) }),
     },
   ),
 );

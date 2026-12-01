@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { AysaSms } from '../../../modules/aysa-usage/sms';
 import { budgetAlerts, findDuplicate, formatINR, guessCategory, normalizeMerchant, type Tx } from './money';
 import { parseBankSms } from './parseSms';
+import { daysUntil, matchesBill, nextDue, periodKey } from './plans';
 import { newId, useMoney } from '../../store/useMoney';
 
 export const MONEY_CHANNEL = 'money';
@@ -67,7 +68,10 @@ export async function importBankSms(now = Date.now()): Promise<number> {
   }
   const newest = Math.max(...inbox.map((m) => m.date));
   useMoney.getState().setLastSmsDate(newest);
-  if (added.length) useMoney.getState().addMany(added);
+  if (added.length) {
+    useMoney.getState().addMany(added);
+    autoMarkBills(added);
+  }
 
   // Tell the user about new expenses found in the background (not the first big import).
   const fresh = added.filter((t) => t.type === 'debit' && now - t.date < 2 * 60 * 60_000);
@@ -100,6 +104,62 @@ export async function checkBudgets(now = new Date()) {
     await Notifications.scheduleNotificationAsync({
       content: { title: `Aysa · ${a.title}`, body: a.body, data: { tag: 'aysa-money' } },
       trigger: { channelId: MONEY_CHANNEL },
+    });
+  }
+}
+
+// ---------- Bills and lend/borrow reminders ----------
+
+const BILL_TAG = 'aysa-bill';
+
+/** Marks bills paid when a matching payment appears (from SMS or typed in). */
+export function autoMarkBills(newTxs: Tx[]) {
+  const { bills, markBillPaid } = useMoney.getState();
+  for (const t of newTxs) {
+    for (const b of bills) {
+      if (b.active && matchesBill(b, t)) markBillPaid(b.id, periodKey(b, nextDue(b, new Date(t.date))), true);
+    }
+  }
+}
+
+/** One reminder per unpaid bill (N days before, 10 AM) and per lend/borrow due date. */
+export async function rescheduleMoneyReminders(now = new Date()) {
+  if (Platform.OS === 'web') return;
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    all.filter((n) => n.content.data?.tag === BILL_TAG).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+  if ((await Notifications.getPermissionsAsync()).status !== 'granted') return;
+  const { bills, debts } = useMoney.getState();
+  const at10 = (d: Date) => {
+    const x = new Date(d);
+    x.setHours(10, 0, 0, 0);
+    return x;
+  };
+  for (const b of bills.filter((x) => x.active)) {
+    const due = nextDue(b, now);
+    let when = at10(new Date(due.getTime() - b.remindDaysBefore * 86400000));
+    if (when <= now) when = at10(due);
+    if (when <= now) continue; // overdue: shown in the app instead
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `Aysa · ${b.name} ${daysUntil(due, when) === 0 ? 'due today' : `due ${due.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}`,
+        body: `${formatINR(b.amount)} · tap to mark it paid.`,
+        data: { tag: BILL_TAG },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: MONEY_CHANNEL },
+    });
+  }
+  for (const d of debts.filter((x) => !x.settled && x.due)) {
+    const when = at10(new Date(d.due!));
+    if (when <= now) continue;
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: d.direction === 'lent' ? `Aysa · Ask ${d.person} for ${formatINR(d.amount)}` : `Aysa · Pay back ${d.person}`,
+        body: d.direction === 'lent' ? `They said they'd return it today.${d.note ? ` (${d.note})` : ''}` : `${formatINR(d.amount)} is due today.${d.note ? ` (${d.note})` : ''}`,
+        data: { tag: BILL_TAG },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: MONEY_CHANNEL },
     });
   }
 }

@@ -3,7 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { AysaUsage } from '../../modules/aysa-usage';
-import { importBankSms } from './money/sync';
+import { importBankSms, rescheduleMoneyReminders } from './money/sync';
 import { rescheduleBedtime, rescheduleWater, showEyeRest } from './notifications';
 import { continuousUseMinutes } from './phone';
 import { isAwake } from './schedule';
@@ -36,7 +36,7 @@ export async function runAysaChecks(): Promise<void> {
     rescheduleBedtime(st.settings),
     refreshSleepGuess(),
     checkEyeRest(),
-    importBankSms(),
+    importBankSms().then(() => rescheduleMoneyReminders()),
   ]);
 }
 

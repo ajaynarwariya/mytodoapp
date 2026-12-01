@@ -71,6 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="setup" options={{ presentation: 'modal' }} />
           <Stack.Screen name="money-add" options={{ presentation: 'modal' }} />
           <Stack.Screen name="budget" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="plan-edit" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="welcome" />
