@@ -150,13 +150,15 @@ Payments are made by UPI (GPay, PhonePe, Paytm), cash, debit/credit card and net
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | App base, Today dashboard, water tracking and smart reminders, settings, welcome setup | ✅ Done |
-| 2 | Screen time + sleep guess (Usage access), restart-proof reminders, battery check | Next |
-| 3 | Per-app blocking (strict/gentle/free), eye rest, "phone down" challenges, app lock, emergency contact, "Is everything working?" screen | |
-| 4 | 💰 Money core: bank SMS auto-add, manual add, categories, budgets and alerts, charts, search, export | |
-| 5 | 💰 Bills and subscriptions, savings goals, lend and borrow | |
-| 6 | Medicine and refills, doctor visits, meals, steps, weight | |
-| 7 | Work and personal tasks, daily habits and streaks, focus timer, mood | |
-| 8 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
+| 2 | Screen time + sleep guess (Usage access), eye rest, restart-proof reminders, battery check | Next |
+| 3 | 💰 Money core: bank SMS auto-add, manual add, categories, budgets and alerts, charts, search, export; app lock; "Is everything working?" screen | |
+| 4 | 💰 Bills and subscriptions, savings goals, lend and borrow | |
+| 5 | Medicine and refills, doctor visits, meals, steps, weight | |
+| 6 | Work and personal tasks, daily habits and streaks, "phone down" challenges, focus timer, mood | |
+| 7 | Morning plan, night report, health score, weekly goals, calendar, journal, badges, quiet hours, night mode, widget, backup | |
+| 8 (last) | Per-app blocking (strict/gentle/free), bedtime and focus blocking, emergency unlock, strict mode, emergency contact | |
+
+Blocking comes last on purpose: by then there are weeks of real screen-time data to choose sensible limits from.
 
 ## Later (optional)
 
