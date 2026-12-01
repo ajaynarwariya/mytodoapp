@@ -50,11 +50,18 @@ Aysa is a personal health and work assistant for one person's Android phone. It 
 - Total phone time and time per app, today and this week; number of unlocks
 - Needs Android "Usage access" permission (granted once in Settings)
 
-### Strict blocking
-- Daily limit per app (e.g. Instagram 45 min); total phone limit
-- Blocked times (e.g. 11 PM–6 AM) and focus times (e.g. 10 AM–1 PM)
-- Always-allowed apps that are never blocked (Phone, SMS, WhatsApp calls, Maps, banking, camera)
-- When blocked: full Aysa screen over the app with only "Go home"
+### App limits and blocking (mode chosen per app)
+Every app gets one of three modes, chosen by the user from a list of apps with today's usage:
+
+| Mode | When the app's limit is reached, or during bedtime/focus time | Example |
+|---|---|---|
+| **Strict** | Full Aysa block screen over the app with only "Go home"; only the emergency unlock gets past it | Instagram, YouTube, games |
+| **Gentle** | Friendly notification with a tip; the app keeps working | Facebook, news, shopping |
+| **Free** (default) | No limit, no reminder, never blocked; time is still counted | WhatsApp, Phone, Maps, banking, work apps |
+
+- Daily limit per app (e.g. Instagram 45 min); optional total phone limit (gentle only)
+- Blocked times (e.g. 11 PM–6 AM) and focus times (e.g. 10 AM–1 PM) apply to Strict apps; Gentle apps get a nudge
+- Phone, SMS, emergency contact and Aysa itself can never be set to Strict
 - Emergency unlock: 60-second wait, 5 minutes of use, max 3 a day
 - Strict mode: raising a limit only takes effect tomorrow; turning Aysa off needs a 5-minute wait
 - Needs Accessibility permission and a foreground service; guide the user through "Autostart" and "No battery restriction" on Xiaomi, Oppo, Vivo, Realme and Samsung
