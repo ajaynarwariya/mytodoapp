@@ -1,0 +1,83 @@
+import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold } from '@expo-google-fonts/manrope';
+import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
+import * as Notifications from 'expo-notifications';
+import { useFonts } from 'expo-font';
+import { Stack, router } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { ACTION_DRANK, configureNotifications, setupChannelsAndCategories } from '../lib/notifications';
+import { useHydrated, useReminderSync } from '../lib/useReminderSync';
+import { useAysa } from '../store/useAysa';
+import { useTheme } from '../theme/useTheme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+configureNotifications();
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+  });
+  const hydrated = useHydrated();
+  const onboarded = useAysa((s) => s.onboarded);
+  const { c, dark } = useTheme();
+  const ready = fontsLoaded && hydrated;
+
+  useEffect(() => {
+    setupChannelsAndCategories().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(c.surface).catch(() => {});
+  }, [c.surface]);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  useReminderSync(ready && onboarded);
+  useNotificationActions(ready);
+
+  if (!ready) return null;
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
+        <Stack.Protected guard={onboarded}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!onboarded}>
+          <Stack.Screen name="welcome" />
+        </Stack.Protected>
+      </Stack>
+    </SafeAreaProvider>
+  );
+}
+
+/** "I drank a glass" button on a reminder logs a glass; tapping a reminder opens the Water tab. */
+function useNotificationActions(ready: boolean) {
+  const addGlass = useAysa((s) => s.addGlass);
+  useEffect(() => {
+    if (!ready || Platform.OS === 'web') return;
+    const handle = (r: Notifications.NotificationResponse | null) => {
+      if (!r) return;
+      const tag = r.notification.request.content.data?.tag;
+      if (tag !== 'aysa-water' && tag !== 'aysa-test') return;
+      if (r.actionIdentifier === ACTION_DRANK) addGlass();
+      Notifications.clearLastNotificationResponse();
+      router.navigate('/water');
+    };
+    handle(Notifications.getLastNotificationResponse());
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
+    return () => sub.remove();
+  }, [ready, addGlass]);
+}
