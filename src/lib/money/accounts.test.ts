@@ -66,3 +66,43 @@ test('accounts and total balance from the latest SMS', () => {
   assert.equal(totalBalance(acc), 5000);
   assert.equal(totalBalance(acc, ['HDFC|5678']), 4200);
 });
+
+test('total expenses leave out card bills, investments and transfers, and take off refunds', async () => {
+  const { summarizeRange, txKind } = await import('./money.ts');
+  const txs = [
+    tx({ amount: 3000, category: 'Shopping', isCard: true, bank: 'HDFC', account: '4455' }),
+    tx({ amount: 3000, category: 'Card bill', bank: 'SBI', account: '1234' }),
+    tx({ amount: 5000, category: 'Investment' }),
+    tx({ amount: 4000, category: 'EMI' }),
+    tx({ amount: 500, type: 'credit', category: 'Refund' }),
+    tx({ amount: 50000, type: 'credit', category: 'Salary' }),
+    tx({ amount: 9000, transfer: true }),
+  ];
+  const s = summarizeRange(txs, D('2026-11-01T00:00:00'), D('2026-12-01T00:00:00'));
+  assert.equal(s.spent, 6500); // 3000 + 4000 − 500
+  assert.equal(s.income, 50000);
+  assert.equal(s.invested, 5000);
+  assert.equal(s.cardBills, 3000);
+  assert.equal(s.moved, 9000);
+  assert.equal(s.leftOver, 38500);
+  assert.equal(txKind({ type: 'credit', category: 'Card bill' }), 'cardbill');
+});
+
+test('debit card payments belong to the bank account', async () => {
+  const { accountKeys, spentByAccount } = await import('./accounts.ts');
+  const a = tx({ bank: 'HDFC', account: '5678', amount: 100 });
+  const card = tx({ bank: 'HDFC', account: '9911', debitCard: true, amount: 800 });
+  const keys = accountKeys([a, card]);
+  assert.equal(keys.get(card.id), 'HDFC|5678');
+  assert.equal(deriveAccounts([a, card]).length, 1);
+  assert.equal(spentByAccount([a, card], D('2026-11-01T00:00:00'), D('2026-12-01T00:00:00')).get('HDFC|5678'), 900);
+});
+
+test('periods: day, week from Monday, month, year', async () => {
+  const { periodBounds, shiftPeriod } = await import('./money.ts');
+  const wed = new Date('2026-12-02T15:00:00');
+  assert.equal(new Date(periodBounds('week', wed).from).getDate(), 30); // Monday 30 Nov
+  assert.equal(new Date(periodBounds('month', wed).from).getDate(), 1);
+  assert.equal(new Date(periodBounds('year', wed).to).getFullYear(), 2027);
+  assert.equal(shiftPeriod('month', wed, -1).getMonth(), 10);
+});

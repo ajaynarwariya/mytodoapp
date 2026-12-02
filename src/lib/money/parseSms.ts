@@ -13,8 +13,12 @@ export interface ParsedSms {
   ref: string | null;
   /** Bank name from the sender, e.g. "HDFC". */
   bank: string | null;
-  /** True when the digits belong to a credit/debit card rather than a bank account. */
+  /** True when the digits belong to a credit card (not a bank account or debit card). */
   isCard: boolean;
+  /** Paid with a debit card: the money comes from a bank account of the same bank. */
+  debitCard: boolean;
+  /** Category the SMS wording itself points to: Card bill, Investment, EMI, Wallet, Refund. */
+  hint: string | null;
   /** Balance after this payment ("Avl Bal Rs 1,234"), if the SMS says. Not set for card limits. */
   balance: number | null;
   /** UPI ID of the other side, if the SMS shows one. */
@@ -148,6 +152,30 @@ export function isUnreadBankSms(address: string, body: string): boolean {
   return parseBankSms(address, body) == null;
 }
 
+const CARD_BILL_OUT =
+  /credit ?card (bill|payment|dues|a\/?c)|towards (your )?(credit )?card|card ?bill|\bcc (bill|payment)\b|\bcred\b|cred club|billdesk.*card|card.*bill.*paid/i;
+const CARD_BILL_IN = /payment (of|for)?.*(received|credited).*card|(received|credited).*payment.*card|card.*payment.*(received|credited)|thank you for (your )?payment/i;
+const INVEST =
+  /\b(sip|mutual ?fund|mf|zerodha|groww|upstox|kuvera|smallcase|angel ?one|paytm money|et money|indian clearing|iccl|nse clearing|cams|kfin ?tech|fixed deposit|recurring deposit|ppf|nps|coin by|dhan)\b|\bfd\b.*(open|book|creat)|\brd\b.*(instal|debit)/i;
+const EMI = /\bemi\b|loan (repayment|instal|emi|a\/?c)|bajaj fin|home credit|tvs credit|hdb financ|\bnach\b.*loan|loan.*\bnach\b/i;
+const WALLET = /\bwallet\b|upi ?lite|amazon pay balance|mobikwik|freecharge|add(ed)? money to/i;
+const REFUND = /\b(refund(ed)?|reversal|reversed|cashback|chargeback)\b/i;
+
+/** What kind of money this SMS is about, from its wording. */
+export function hintFromText(text: string, type: TxType, isCard: boolean): string | null {
+  if (type === 'credit') {
+    if (REFUND.test(text)) return 'Refund';
+    if (CARD_BILL_IN.test(text) || (isCard && /\bpayment\b/i.test(text))) return 'Card bill';
+    if (INVEST.test(text) && /redeem|redemption|maturity|matured|withdraw/i.test(text)) return 'Investment';
+    return null;
+  }
+  if (CARD_BILL_OUT.test(text) && !isCard) return 'Card bill';
+  if (INVEST.test(text)) return 'Investment';
+  if (EMI.test(text)) return 'EMI';
+  if (WALLET.test(text)) return 'Wallet';
+  return null;
+}
+
 export function parseBankSms(address: string, body: string): ParsedSms | null {
   if (!looksLikeBankSender(address)) return null;
   const text = body.replace(/\s+/g, ' ').trim();
@@ -181,8 +209,12 @@ export function parseBankSms(address: string, body: string): ParsedSms | null {
   else if (/\b(neft|imps|rtgs|net ?banking|ib)\b/i.test(text)) method = 'netbanking';
 
   const acc = text.match(/(a\/?c|acct|account|card)(?:\s*no\.?)?[^\d]{0,12}(\d{3,4})\b/i);
-  const isCard = !!acc && /card/i.test(acc[1]);
-  const bal = isCard || /avl\.?\s*lmt|available limit|credit limit/i.test(text) ? null : text.match(BALANCE);
+  const onCard = !!acc && /card/i.test(acc[1]);
+  const creditLimit = /avl\.?\s*lmt|available (credit )?limit|credit limit/i.test(text);
+  // A card is a debit card when the SMS says so or shows a bank balance; otherwise treat it as a credit card.
+  const debitCard = onCard && !creditLimit && (/debit card|\bdc\b/i.test(text) || (/\bavl\.?\s*bal|available bal/i.test(text) && !/credit card/i.test(text)));
+  const isCard = onCard && !debitCard;
+  const bal = isCard || creditLimit ? null : text.match(BALANCE);
   const balance = bal ? Number(bal[1].replace(/,/g, '')) : null;
   const vpa = text.match(/\b([a-z0-9][\w.-]{1,60}@[a-z]{2,20})\b/i);
   const ref = text.match(/(?:ref(?:\s*no)?|refno|utr|upi ref|upi)[\s:.#-]*(\d{6,})/i);
@@ -196,6 +228,8 @@ export function parseBankSms(address: string, body: string): ParsedSms | null {
     ref: ref ? ref[1] : null,
     bank: bankFromSender(address),
     isCard,
+    debitCard,
+    hint: hintFromText(text, type, isCard),
     balance: balance != null && isFinite(balance) ? balance : null,
     vpa: vpa ? vpa[1].toLowerCase() : null,
   };

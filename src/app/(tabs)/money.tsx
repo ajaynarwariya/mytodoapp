@@ -15,12 +15,16 @@ import {
   formatINR,
   monthBounds,
   monthKey,
-  shiftMonth,
-  summarize,
+  monthlyTotals,
+  periodBounds,
+  shiftPeriod,
+  summarizeRange,
   toCsv,
+  txKind,
+  type Period,
   type Tx,
 } from '../../lib/money/money';
-import { accountKey, accountLabel, deriveAccounts, totalBalance } from '../../lib/money/accounts';
+import { accountKeys, accountLabel, deriveAccounts, spentByAccount, totalBalance } from '../../lib/money/accounts';
 import { importBankSms, refreshTransfers } from '../../lib/money/sync';
 import { useMoney } from '../../store/useMoney';
 import { radius, space, type } from '../../theme/tokens';
@@ -32,7 +36,8 @@ export default function Money() {
   const budgets = useMoney((s) => s.budgets);
   const review = useMoney((s) => s.review);
   const smsAutoAdd = useMoney((s) => s.smsAutoAdd);
-  const [month, setMonth] = useState(monthKey(new Date()));
+  const [period, setPeriod] = useState<Period>('month');
+  const [anchor, setAnchor] = useState(() => new Date());
   const [query, setQuery] = useState('');
   const [smsOk, setSmsOk] = useState(AysaSms.hasPermission());
   const [showAll, setShowAll] = useState(false);
@@ -44,7 +49,13 @@ export default function Money() {
   const setTransfer = useMoney((s) => s.setTransfer);
   const accounts = useMemo(() => deriveAccounts(txs), [txs]);
   const balance = totalBalance(accounts, hidden);
-  const base = useMemo(() => (accountFilter === 'all' ? txs : txs.filter((t) => accountKey(t) === accountFilter)), [txs, accountFilter]);
+  const keys = useMemo(() => accountKeys(txs), [txs]);
+  const base = useMemo(() => (accountFilter === 'all' ? txs : txs.filter((t) => keys.get(t.id) === accountFilter)), [txs, keys, accountFilter]);
+  const labelOf = (id: string) => {
+    const k = keys.get(id);
+    const a = k ? accounts.find((x) => x.key === k) : undefined;
+    return a ? accountLabel(a, names) : null;
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -54,10 +65,14 @@ export default function Money() {
     }, []),
   );
 
-  const s = useMemo(() => summarize(base, month), [base, month]);
-  const { from, to, days } = monthBounds(month);
-  const isCurrent = month === monthKey(new Date());
+  const { from, to } = periodBounds(period, anchor);
+  const s = useMemo(() => summarizeRange(base, from, to), [base, from, to]);
+  const month = monthKey(anchor);
+  const { days } = monthBounds(month);
+  const isCurrent = isNowBefore(to);
   const daysLeft = isCurrent ? days - new Date().getDate() + 1 : 0;
+  const byAccount = useMemo(() => [...spentByAccount(base, from, to).entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), [base, from, to]);
+  const trend = useMemo(() => (period === 'month' ? monthlyTotals(base, month, 6) : []), [base, month, period]);
   const left = budgets.monthly > 0 ? budgets.monthly - s.spent : 0;
   const toReview = base.filter((t) => !t.reviewed && t.date >= from && t.date < to);
 
@@ -71,7 +86,7 @@ export default function Money() {
     );
   }, [base, from, to, query]);
   const shown = showAll ? list : list.slice(0, 30);
-  const biggest = useMemo(() => list.filter((t) => t.type === 'debit' && !t.transfer).sort((a, b) => b.amount - a.amount).slice(0, 5), [list]);
+  const biggest = useMemo(() => list.filter((t) => txKind(t) === 'expense').sort((a, b) => b.amount - a.amount).slice(0, 5), [list]);
   const queryTotal = query.trim() ? list.filter((t) => t.type === 'debit' && !t.transfer).reduce((n, t) => n + t.amount, 0) : 0;
 
   const allowSms = async () => {
@@ -81,13 +96,14 @@ export default function Money() {
   };
 
   const exportCsv = async () => {
-    const file = new File(Paths.cache, `aysa-money-${month}.csv`);
+    const file = new File(Paths.cache, `aysa-money-${periodLabel.replace(/[^\w]+/g, '-')}.csv`);
     file.create({ overwrite: true });
     file.write(toCsv(list));
     await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'Export expenses' });
   };
 
-  const monthLabel = new Date(from).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const periodLabel = labelFor(period, from, to);
+  const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[period];
 
   return (
     <Screen>
@@ -151,19 +167,33 @@ export default function Money() {
         />
       ) : null}
 
+      <Chips<Period>
+        options={[
+          { label: 'Today', value: 'day' },
+          { label: 'Week', value: 'week' },
+          { label: 'Month', value: 'month' },
+          { label: 'Year', value: 'year' },
+        ]}
+        value={period}
+        onChange={(p) => {
+          setPeriod(p);
+          setAnchor(new Date());
+        }}
+      />
+
       <View style={styles.month}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={10} onPress={() => setMonth(shiftMonth(month, -1))} style={styles.arrow}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${unit}`} hitSlop={10} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} style={styles.arrow}>
           <ChevronLeft color={c.ink} size={22} strokeWidth={1.75} />
         </Pressable>
         <T v="task" style={{ flex: 1, textAlign: 'center' }}>
-          {monthLabel}
+          {periodLabel}
         </T>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={`Next ${unit}`}
           hitSlop={10}
           disabled={isCurrent}
-          onPress={() => setMonth(shiftMonth(month, 1))}
+          onPress={() => setAnchor(shiftPeriod(period, anchor, 1))}
           style={[styles.arrow, isCurrent && { opacity: 0.3 }]}
         >
           <ChevronRight color={c.ink} size={22} strokeWidth={1.75} />
@@ -174,7 +204,7 @@ export default function Money() {
         <View style={styles.stats}>
           <View style={{ flex: 1 }}>
             <T v="caption" color={c.muted}>
-              SPENT
+              TOTAL EXPENSES
             </T>
             <T v="display">{formatINR(s.spent)}</T>
           </View>
@@ -187,6 +217,32 @@ export default function Money() {
             </T>
           </View>
         </View>
+        <View style={[styles.stats, { borderTopWidth: 1, borderTopColor: c.line, paddingTop: space[3] }]}>
+          <View style={{ flex: 1 }}>
+            <T v="caption" color={c.muted}>
+              SAVED / INVESTED
+            </T>
+            <T v="task">{formatINR(s.invested)}</T>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <T v="caption" color={c.muted}>
+              LEFT OVER
+            </T>
+            <T v="task" color={s.leftOver < 0 ? c.priorityHigh : c.ink}>
+              {formatINR(s.leftOver)}
+            </T>
+          </View>
+        </View>
+        {s.refunds > 0 ? (
+          <T v="caption" color={c.muted}>
+            {formatINR(s.refunds)} refunds and cashback already taken off your expenses.
+          </T>
+        ) : null}
+        {s.cardBills > 0 ? (
+          <T v="caption" color={c.muted}>
+            {formatINR(s.cardBills)} credit card bills paid. Not counted again: the card purchases are already in expenses.
+          </T>
+        ) : null}
         {s.moved > 0 ? (
           <View style={styles.inline}>
             <ArrowLeftRight color={c.muted} size={16} strokeWidth={1.75} />
@@ -195,7 +251,7 @@ export default function Money() {
             </T>
           </View>
         ) : null}
-        {budgets.monthly > 0 ? (
+        {budgets.monthly > 0 && period === 'month' ? (
           <>
             <Bar value={s.spent} max={budgets.monthly} over={s.spent > budgets.monthly} />
             <T v="body" color={left < 0 ? c.priorityHigh : c.muted}>
@@ -209,6 +265,44 @@ export default function Money() {
           <Button kind="text" label={budgets.monthly > 0 ? 'Edit budgets' : 'Set a monthly budget'} onPress={() => router.push('/budget')} />
         </View>
       </Card>
+
+      {trend.some((m) => m.spent > 0) ? (
+        <>
+          <SectionTitle>Last 6 months</SectionTitle>
+          <Card>
+            <MonthTrend data={trend} />
+          </Card>
+        </>
+      ) : null}
+
+      {byAccount.length > 1 || (byAccount.length === 1 && accountFilter === 'all' && byAccount[0][0] !== 'cash') ? (
+        <>
+          <SectionTitle>Expenses by account</SectionTitle>
+          <Card style={{ paddingVertical: 0 }}>
+            {byAccount.map(([key, amount], i) => {
+              const a = accounts.find((x) => x.key === key);
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show only ${a ? accountLabel(a, names) : 'cash and other'}`}
+                  disabled={!a}
+                  onPress={() => setAccountFilter(key)}
+                  style={[styles.accRow, i < byAccount.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.line }]}
+                >
+                  <Landmark color={c.brand} size={18} strokeWidth={1.75} />
+                  <T v="task" style={{ flex: 1 }} numberOfLines={1}>
+                    {a ? accountLabel(a, names) : 'Cash and added by you'}
+                  </T>
+                  <T v="task" style={{ fontVariant: ['tabular-nums'] }}>
+                    {formatINR(amount)}
+                  </T>
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
 
       {smsAvailable && smsAutoAdd && !smsOk ? (
         <Card style={{ gap: space[3] }}>
@@ -247,7 +341,14 @@ export default function Money() {
           <SectionTitle>Biggest payments</SectionTitle>
           <Card style={{ paddingVertical: 0 }}>
             {biggest.map((t, i) => (
-              <TxRow key={t.id} t={t} last={i === biggest.length - 1} onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })} />
+              <TxRow
+                key={t.id}
+                t={t}
+                account={labelOf(t.id)}
+                onAccount={() => keys.get(t.id) && setAccountFilter(keys.get(t.id)!)}
+                last={i === biggest.length - 1}
+                onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })}
+              />
             ))}
           </Card>
           <T v="caption" color={c.muted} style={{ marginTop: -space[3] }}>
@@ -306,19 +407,74 @@ export default function Money() {
       <Card style={{ paddingVertical: 0 }}>
         {shown.length === 0 ? (
           <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
-            {query ? 'Nothing matches your search.' : 'No transactions this month yet. Tap Add to log one.'}
+            {query ? 'Nothing matches your search.' : `No transactions this ${unit} yet. Tap Add to log one.`}
           </T>
         ) : (
           shown.map((t, i) => (
-            <TxRow key={t.id} t={t} last={i === shown.length - 1} onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })} />
+            <TxRow
+              key={t.id}
+              t={t}
+              account={labelOf(t.id)}
+              onAccount={() => keys.get(t.id) && setAccountFilter(keys.get(t.id)!)}
+              last={i === shown.length - 1}
+              onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })}
+            />
           ))
         )}
       </Card>
       {!showAll && list.length > shown.length ? <Button kind="outline" label={`Show all ${list.length}`} onPress={() => setShowAll(true)} /> : null}
-      {list.length && Platform.OS !== 'web' ? <Button kind="text" label="Export this month to Excel (CSV)" onPress={exportCsv} /> : null}
+      {list.length && Platform.OS !== 'web' ? <Button kind="text" label={`Export this ${unit} to Excel (CSV)`} onPress={exportCsv} /> : null}
         </>
       )}
     </Screen>
+  );
+}
+
+/** True while the period has not ended yet. */
+function isNowBefore(end: number) {
+  return Date.now() < end;
+}
+
+function labelFor(period: Period, from: number, to: number): string {
+  const f = new Date(from);
+  if (period === 'day') {
+    const today = periodBounds('day', new Date()).from;
+    if (from === today) return 'Today';
+    if (from === shiftPeriod('day', new Date(), -1).getTime()) return 'Yesterday';
+    return f.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  if (period === 'week') {
+    const l = new Date(to - 1);
+    return `${f.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${l.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  }
+  if (period === 'month') return f.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return String(f.getFullYear());
+}
+
+function MonthTrend({ data }: { data: { key: string; spent: number; income: number }[] }) {
+  const { c } = useTheme();
+  const max = Math.max(1, ...data.map((d) => d.spent));
+  return (
+    <View style={styles.chart}>
+      {data.map((d, i) => {
+        const [y, m] = d.key.split('-').map(Number);
+        const label = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'short' });
+        const last = i === data.length - 1;
+        return (
+          <View key={d.key} style={styles.barCol} accessibilityLabel={`${label}: ${formatINR(d.spent)} spent`}>
+            <T v="caption" color={c.muted} numberOfLines={1}>
+              {d.spent >= 100000 ? `${Math.round(d.spent / 10000) / 10}L` : d.spent >= 1000 ? `${Math.round(d.spent / 100) / 10}k` : Math.round(d.spent)}
+            </T>
+            <View style={[styles.barTrack, { backgroundColor: c.brandTint }]}>
+              <View style={{ height: Math.max(3, (d.spent / max) * 100), backgroundColor: last ? c.brand : c.muted, opacity: last ? 1 : 0.55, borderRadius: radius.sm }} />
+            </View>
+            <T v="label" color={last ? c.brand : c.muted}>
+              {label}
+            </T>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -361,5 +517,9 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', alignItems: 'flex-end', gap: space[3] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   inlineCard: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  accRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: 48 },
+  chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space[1] },
+  barCol: { flex: 1, alignItems: 'center', gap: space[1] },
+  barTrack: { width: 22, height: 100, borderRadius: radius.sm, justifyContent: 'flex-end', overflow: 'hidden' },
   search: { flexDirection: 'row', alignItems: 'center', gap: space[2], borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], marginBottom: -space[3] },
 });

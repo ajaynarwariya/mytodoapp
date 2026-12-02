@@ -24,7 +24,7 @@ export async function setupMoneyChannel() {
 const FIRST_IMPORT_DAYS = 31;
 
 /** Bump when the SMS reader learns something new; the inbox is then read again once. */
-const SMS_VERSION = 2;
+const SMS_VERSION = 3;
 
 /** Re-checks which payments are money moved between your own accounts. */
 export function refreshTransfers() {
@@ -62,10 +62,11 @@ export async function importBankSms(now = Date.now()): Promise<number> {
       if (isUnreadBankSms(sms.address, sms.body)) unread.push(sms);
       continue;
     }
-    const extra = { bank: p.bank, isCard: p.isCard, balance: p.balance, vpa: p.vpa, account: p.account };
+    const extra = { bank: p.bank, isCard: p.isCard, debitCard: p.debitCard, balance: p.balance, vpa: p.vpa, account: p.account };
     const known = bySms.get(sms.id);
     if (known) {
-      enrich[known.id] = extra;
+      // Re-read: fill in details, and fix the category if you have not chosen one yet.
+      enrich[known.id] = !known.reviewed && p.hint && !useMoney.getState().memory[normalizeMerchant(known.merchant)] ? { ...extra, category: p.hint } : extra;
       continue;
     }
     const candidate = { amount: p.amount, type: p.type, date: sms.date, ref: p.ref, smsId: sms.id };
@@ -80,7 +81,7 @@ export async function importBankSms(now = Date.now()): Promise<number> {
       continue;
     }
     const memory = useMoney.getState().memory;
-    const category = guessCategory(p.merchant, p.type, memory);
+    const category = guessCategory(p.merchant, p.type, memory, p.hint);
     added.push({
       id: newId(),
       amount: p.amount,

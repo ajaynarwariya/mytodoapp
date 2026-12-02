@@ -105,3 +105,19 @@ test('bank, balance, card and UPI ID', async () => {
   assert.equal(isUnreadBankSms('AD-XYZBNK', 'Amount INR 500 moved via IMPS on A/c XX1234'), true);
   assert.equal(isUnreadBankSms('AD-HDFCBK', 'Your OTP for txn of Rs 500 is 123456'), false);
 });
+
+test('card bills, investments, EMI, wallet, refunds and debit cards', () => {
+  const hint = (from: string, body: string) => parseBankSms(from, body)?.hint ?? null;
+  assert.equal(hint('VM-SBIUPI', 'Rs.12,500 debited from A/c XX1234 towards your Credit Card XX4455 payment. Ref 123456789'), 'Card bill');
+  assert.equal(hint('AD-HDFCBK', 'Payment of Rs 12,500.00 received on your HDFC Bank Credit Card ending 4455. Thank you.'), 'Card bill');
+  assert.equal(hint('AD-HDFCBK', 'Rs.5000 debited from A/c XX5678 for SIP ICICI Prudential Mutual Fund. Avl Bal Rs 20,000'), 'Investment');
+  assert.equal(hint('VM-SBIUPI', 'Rs 1000 debited from A/c X1234 to ZERODHA BROKING Ref 998877665544'), 'Investment');
+  assert.equal(hint('AD-HDFCBK', 'Rs.4,350 debited from A/c XX5678 for Loan EMI on 05-11-26. Avl Bal Rs 10,000'), 'EMI');
+  assert.equal(hint('AD-PAYTMB', 'Rs.500 debited from A/c XX3333 to add money to Paytm Wallet. Ref 123456789'), 'Wallet');
+  assert.equal(hint('AD-HDFCBK', 'Refund of Rs.499 credited to A/c XX5678 from AMAZON. Avl Bal Rs 10,499'), 'Refund');
+  assert.equal(hint('AD-HDFCBK', 'Rs.250 sent from A/c XX5678 to SWIGGY Ref 123456789'), null);
+  const dc = parseBankSms('AD-HDFCBK', 'Rs.800 spent on HDFC Bank Debit Card XX9911 at DMART on 2026-11-20. Avl Bal Rs 9,200');
+  assert.equal(dc?.debitCard, true);
+  assert.equal(dc?.isCard, false);
+  assert.equal(dc?.balance, 9200);
+});

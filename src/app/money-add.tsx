@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronRight, Landmark, X } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { CategoryPicker, METHOD_LABEL } from '../components/money';
 import { Button, Card, Chips, Screen, Stepper, T, Toggle } from '../components/ui';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, guessCategory, type PayMethod, type Tx, type TxType } from '../lib/money/money';
+import { accountKeys, accountLabel, deriveAccounts } from '../lib/money/accounts';
 import { autoMarkBills, checkBudgets, rescheduleMoneyReminders } from '../lib/money/sync';
 import { addDays, dayKey } from '../lib/schedule';
 import { newId, useMoney } from '../store/useMoney';
@@ -17,6 +18,14 @@ export default function MoneyAdd() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useMoney((s) => s.txs.find((t) => t.id === id));
   const memory = useMoney((s) => s.memory);
+  const txs = useMoney((s) => s.txs);
+  const names = useMoney((s) => s.accountNames);
+  const account = useMemo(() => {
+    if (!existing) return null;
+    const key = accountKeys(txs).get(existing.id);
+    const a = key ? deriveAccounts(txs).find((x) => x.key === key) : undefined;
+    return a ? accountLabel(a, names) : null;
+  }, [existing, txs, names]);
   const { addTx, updateTx, deleteTx, review } = useMoney.getState();
 
   const [kind, setKind] = useState<TxType>(existing?.type ?? 'debit');
@@ -180,6 +189,26 @@ export default function MoneyAdd() {
           />
         </View>
       </Card>
+
+      {existing?.source === 'sms' ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/accounts')}>
+          <Card style={styles.dateRow}>
+            <Landmark color={c.brand} size={20} strokeWidth={1.75} />
+            <View style={{ flex: 1 }}>
+              <T v="label" color={c.muted}>
+                {existing.type === 'credit' ? 'RECEIVED INTO' : 'PAID FROM'}
+              </T>
+              <T v="task">{account ?? existing.bank ?? 'Bank account'}</T>
+              {existing.balance != null ? (
+                <T v="caption" color={c.muted}>
+                  Balance after this: {`₹${existing.balance.toLocaleString('en-IN')}`}
+                </T>
+              ) : null}
+            </View>
+            <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+          </Card>
+        </Pressable>
+      ) : null}
 
       <Card>
         <View style={styles.dateRow}>

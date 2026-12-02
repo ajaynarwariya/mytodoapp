@@ -14,6 +14,11 @@ import {
   ShoppingBasket,
   Store,
   Undo2,
+  Landmark,
+  PiggyBank,
+  CreditCard,
+  Wallet,
+  CalendarClock,
   Users,
   Utensils,
   type LucideIcon,
@@ -43,6 +48,10 @@ const ICONS: Record<string, LucideIcon> = {
   Refund: Undo2,
   Gift,
   'Other income': Coins,
+  Investment: PiggyBank,
+  'Card bill': CreditCard,
+  Wallet,
+  EMI: CalendarClock,
 };
 
 export function CategoryIcon({ name, size = 20, color }: { name: string; size?: number; color?: string }) {
@@ -59,7 +68,21 @@ export const METHOD_LABEL: Record<Tx['method'], string> = {
   other: 'Other',
 };
 
-export function TxRow({ t, onPress, last }: { t: Tx; onPress: () => void; last?: boolean }) {
+export function TxRow({
+  t,
+  onPress,
+  last,
+  account,
+  onAccount,
+}: {
+  t: Tx;
+  onPress: () => void;
+  last?: boolean;
+  /** "SBI ••1234": which account the payment was from or to. */
+  account?: string | null;
+  /** Tap the account name, e.g. to show only that account. */
+  onAccount?: () => void;
+}) {
   const { c } = useTheme();
   const credit = t.type === 'credit';
   return (
@@ -80,6 +103,21 @@ export function TxRow({ t, onPress, last }: { t: Tx; onPress: () => void; last?:
           {t.transfer ? 'Own transfer' : t.category} · {METHOD_LABEL[t.method]} · {formatTime(new Date(t.date))}
           {t.source === 'sms' ? ' · from SMS' : ''}
         </T>
+        {account ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`${t.type === 'credit' ? 'Into' : 'From'} ${account}. Show only this account`}
+            hitSlop={6}
+            onPress={onAccount}
+            disabled={!onAccount}
+            style={styles.accLink}
+          >
+            <Landmark color={c.brand} size={12} strokeWidth={2} />
+            <T v="caption" color={c.brand} numberOfLines={1}>
+              {t.type === 'credit' ? 'Into' : 'From'} {account}
+            </T>
+          </Pressable>
+        ) : null}
       </View>
       <T v="task" color={t.transfer ? c.muted : credit ? c.brand : c.ink} style={{ fontVariant: ['tabular-nums'] }}>
         {credit ? '+' : '−'}
@@ -146,5 +184,6 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
     minHeight: 40,
   },
+  accLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 2 },
   track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
 });
