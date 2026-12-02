@@ -1,6 +1,7 @@
 import { Card, Chips, Row, Stepper } from './ui';
 import { clockToMinutes, formatClock, minutesToClock } from '../lib/schedule';
 import { useAysa } from '../store/useAysa';
+import { canPick, pickClock } from '../lib/pickers';
 
 const STEP = 15;
 
@@ -21,6 +22,7 @@ export function RoutineFields() {
             value={formatClock(s.wakeTime)}
             onMinus={() => shift('wakeTime', -STEP)}
             onPlus={() => shift('wakeTime', STEP)}
+            onPressValue={canPick ? () => pickClock(s.wakeTime).then((t) => t && update({ wakeTime: t })) : undefined}
           />
         }
       />
@@ -33,6 +35,7 @@ export function RoutineFields() {
             value={formatClock(s.sleepTime)}
             onMinus={() => shift('sleepTime', -STEP)}
             onPlus={() => shift('sleepTime', STEP)}
+            onPressValue={canPick ? () => pickClock(s.sleepTime).then((t) => t && update({ sleepTime: t })) : undefined}
           />
         }
       />

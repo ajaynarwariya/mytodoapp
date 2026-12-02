@@ -12,6 +12,7 @@ import { addDays, dayKey } from '../lib/schedule';
 import { newId, useMoney } from '../store/useMoney';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { canPick, pickDayOf } from '../lib/pickers';
 
 export default function MoneyAdd() {
   const { c } = useTheme();
@@ -186,6 +187,7 @@ export default function MoneyAdd() {
             value={dayLabel}
             onMinus={() => setDate(addDays(date, -1))}
             onPlus={() => dayKey(date) !== today && setDate(addDays(date, 1))}
+            onPressValue={canPick ? () => pickDayOf(date, { max: new Date() }).then((d) => d && setDate(d)) : undefined}
           />
         </View>
       </Card>

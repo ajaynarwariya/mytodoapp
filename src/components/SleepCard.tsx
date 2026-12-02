@@ -9,6 +9,7 @@ import { nightWindow } from '../lib/sleep';
 import { useAysa } from '../store/useAysa';
 import { space } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { canPick, pickTimeOf } from '../lib/pickers';
 
 const STEP = 15 * 60_000;
 
@@ -59,13 +60,25 @@ export function SleepCard({ usageAccess }: { usageAccess: boolean }) {
           <T v="task" style={{ flex: 1 }}>
             Fell asleep
           </T>
-          <Stepper label="sleep time" value={formatTime(new Date(draft.start))} onMinus={() => shift('start', -STEP)} onPlus={() => shift('start', STEP)} />
+          <Stepper
+            label="sleep time"
+            value={formatTime(new Date(draft.start))}
+            onMinus={() => shift('start', -STEP)}
+            onPlus={() => shift('start', STEP)}
+            onPressValue={canPick ? () => pickAround(draft.start, draft.end, true).then((t) => t != null && setDraft({ ...draft, start: t })) : undefined}
+          />
         </View>
         <View style={styles.editRow}>
           <T v="task" style={{ flex: 1 }}>
             Woke up
           </T>
-          <Stepper label="wake-up time" value={formatTime(new Date(draft.end))} onMinus={() => shift('end', -STEP)} onPlus={() => shift('end', STEP)} />
+          <Stepper
+            label="wake-up time"
+            value={formatTime(new Date(draft.end))}
+            onMinus={() => shift('end', -STEP)}
+            onPlus={() => shift('end', STEP)}
+            onPressValue={canPick ? () => pickAround(draft.end, draft.start, false).then((t) => t != null && setDraft({ ...draft, end: t })) : undefined}
+          />
         </View>
         <T v="caption" color={c.muted}>
           {draft.end > draft.start ? `${formatDuration(draft.end - draft.start)} of sleep` : 'Wake-up must be after falling asleep'}
@@ -129,3 +142,22 @@ const styles = StyleSheet.create({
   editRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   buttons: { flexDirection: 'row', gap: space[3] },
 });
+
+/**
+ * Pick a clock time for one end of the night. The chosen time is placed on the day that
+ * makes sense: falling asleep within the 24 hours before waking, waking within 24 hours after.
+ */
+async function pickAround(current: number, other: number, isStart: boolean): Promise<number | null> {
+  const d = await pickTimeOf(new Date(current));
+  if (!d) return null;
+  let t = d.getTime();
+  const DAY = 24 * 60 * 60_000;
+  if (isStart) {
+    while (t >= other) t -= DAY;
+    while (other - t > DAY) t += DAY;
+  } else {
+    while (t <= other) t += DAY;
+    while (t - other > DAY) t -= DAY;
+  }
+  return t;
+}

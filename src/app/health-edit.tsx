@@ -10,6 +10,7 @@ import { newId } from '../store/useMoney';
 import { useHealth } from '../store/useHealth';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { canPick, pickClock, pickDayOf, pickTimeOf } from '../lib/pickers';
 
 export default function HealthEdit() {
   const { kind = 'medicine', id } = useLocalSearchParams<{ kind?: 'medicine' | 'appointment'; id?: string }>();
@@ -126,7 +127,13 @@ function MedicineForm({ id }: { id?: string }) {
             <T v="task" style={{ flex: 1 }}>
               Dose {i + 1}
             </T>
-            <Stepper label={`dose ${i + 1} time`} value={formatClock(t)} onMinus={() => shift(i, -15)} onPlus={() => shift(i, 15)} />
+            <Stepper
+              label={`dose ${i + 1} time`}
+              value={formatClock(t)}
+              onMinus={() => shift(i, -15)}
+              onPlus={() => shift(i, 15)}
+              onPressValue={canPick ? () => pickClock(t).then((n) => n && setTimes(times.map((x, j) => (j === i ? n : x)))) : undefined}
+            />
             {times.length > 1 ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove dose ${i + 1}`} hitSlop={10} onPress={() => setTimes(times.filter((_, j) => j !== i))}>
                 <Trash2 color={c.muted} size={18} strokeWidth={1.75} />
@@ -201,7 +208,13 @@ function AppointmentForm({ id }: { id?: string }) {
           <T v="task" style={{ flex: 1 }}>
             Day
           </T>
-          <Stepper label="day" value={dayLabel} onMinus={() => setDate(addDays(date, -1))} onPlus={() => setDate(addDays(date, 1))} />
+          <Stepper
+            label="day"
+            value={dayLabel}
+            onMinus={() => setDate(addDays(date, -1))}
+            onPlus={() => setDate(addDays(date, 1))}
+            onPressValue={canPick ? () => pickDayOf(date).then((d) => d && setDate(d)) : undefined}
+          />
         </View>
         <View style={styles.inline}>
           <T v="task" style={{ flex: 1 }}>
@@ -212,6 +225,7 @@ function AppointmentForm({ id }: { id?: string }) {
             value={date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
             onMinus={() => setDate(new Date(date.getTime() - 15 * 60_000))}
             onPlus={() => setDate(new Date(date.getTime() + 15 * 60_000))}
+            onPressValue={canPick ? () => pickTimeOf(date).then((d) => d && setDate(d)) : undefined}
           />
         </View>
         <Input label="Note" value={note} onChange={setNote} placeholder="Optional, e.g. go fasting, bring reports" />

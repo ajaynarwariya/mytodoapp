@@ -15,6 +15,7 @@ import { clockToMinutes, formatClock, minutesToClock } from '../lib/schedule';
 import { useAysa, type ThemeChoice } from '../store/useAysa';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { canPick, pickClock } from '../lib/pickers';
 
 export default function SettingsScreen() {
   const { c } = useTheme();
@@ -184,8 +185,31 @@ export default function SettingsScreen() {
                   <Trash2 color={c.muted} size={18} strokeWidth={1.75} />
                 </Pressable>
               </View>
-              <Row title="From" right={<Stepper label={`${q.label} start`} value={formatClock(q.from)} onMinus={() => set({ from: minutesToClock(clockToMinutes(q.from) - 15) })} onPlus={() => set({ from: minutesToClock(clockToMinutes(q.from) + 15) })} />} />
-              <Row title="To" right={<Stepper label={`${q.label} end`} value={formatClock(q.to)} onMinus={() => set({ to: minutesToClock(clockToMinutes(q.to) - 15) })} onPlus={() => set({ to: minutesToClock(clockToMinutes(q.to) + 15) })} />} last />
+              <Row
+                title="From"
+                right={
+                  <Stepper
+                    label={`${q.label} start`}
+                    value={formatClock(q.from)}
+                    onMinus={() => set({ from: minutesToClock(clockToMinutes(q.from) - 15) })}
+                    onPlus={() => set({ from: minutesToClock(clockToMinutes(q.from) + 15) })}
+                    onPressValue={canPick ? () => pickClock(q.from).then((t) => t && set({ from: t })) : undefined}
+                  />
+                }
+              />
+              <Row
+                title="To"
+                right={
+                  <Stepper
+                    label={`${q.label} end`}
+                    value={formatClock(q.to)}
+                    onMinus={() => set({ to: minutesToClock(clockToMinutes(q.to) - 15) })}
+                    onPlus={() => set({ to: minutesToClock(clockToMinutes(q.to) + 15) })}
+                    onPressValue={canPick ? () => pickClock(q.to).then((t) => t && set({ to: t })) : undefined}
+                  />
+                }
+                last
+              />
             </View>
           );
         })}

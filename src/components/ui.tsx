@@ -173,11 +173,14 @@ export function Stepper({
   onMinus,
   onPlus,
   label,
+  onPressValue,
 }: {
   value: string;
   onMinus: () => void;
   onPlus: () => void;
   label: string;
+  /** Tap the value itself, e.g. to open a clock or calendar and pick it directly. */
+  onPressValue?: () => void;
 }) {
   const { c } = useTheme();
   const btn = (text: string, onPress: () => void, a11y: string) => (
@@ -196,9 +199,23 @@ export function Stepper({
   return (
     <View style={styles.stepper}>
       {btn('−', onMinus, `Decrease ${label}`)}
-      <T v="task" style={{ minWidth: 84, textAlign: 'center' }}>
-        {value}
-      </T>
+      {onPressValue ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${value}. Tap to choose`}
+          onPress={onPressValue}
+          hitSlop={6}
+          style={({ pressed }) => [styles.stepValue, { backgroundColor: c.brandTint, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <T v="task" color={c.brand} style={{ textAlign: 'center' }}>
+            {value}
+          </T>
+        </Pressable>
+      ) : (
+        <T v="task" style={{ minWidth: 84, textAlign: 'center' }}>
+          {value}
+        </T>
+      )}
       {btn('+', onPlus, `Increase ${label}`)}
     </View>
   );
@@ -245,6 +262,7 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 }
 
 const styles = StyleSheet.create({
+  stepValue: { minWidth: 92, paddingHorizontal: space[2], paddingVertical: space[2], borderRadius: radius.md },
   screenInner: { paddingHorizontal: space[4], paddingTop: space[6], gap: space[6] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[4] },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -space[3] },

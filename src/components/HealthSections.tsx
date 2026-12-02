@@ -13,6 +13,7 @@ import { useAysa } from '../store/useAysa';
 import { useHealth, type MealName } from '../store/useHealth';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { canPick, pickClock } from '../lib/pickers';
 
 function useToday() {
   const s = useAysa((st) => st.settings);
@@ -137,6 +138,9 @@ export function MealsSection() {
                 value={formatClock(meals.times[m.key])}
                 onMinus={() => setMeals({ times: { ...meals.times, [m.key]: minutesToClock(clockToMinutes(meals.times[m.key]) - 30) } })}
                 onPlus={() => setMeals({ times: { ...meals.times, [m.key]: minutesToClock(clockToMinutes(meals.times[m.key]) + 30) } })}
+                onPressValue={
+                  canPick ? () => pickClock(meals.times[m.key]).then((t) => t && setMeals({ times: { ...meals.times, [m.key]: t } })) : undefined
+                }
               />
             </View>
           );

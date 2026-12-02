@@ -10,6 +10,7 @@ import { newId } from '../store/useMoney';
 import { usePlan } from '../store/usePlan';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { canPick, pickDayOf } from '../lib/pickers';
 
 export default function TaskEdit() {
   const { c } = useTheme();
@@ -111,7 +112,17 @@ export default function TaskEdit() {
           <T v="task" style={{ flex: 1 }}>
             When
           </T>
-          <Stepper label="due date" value={dueLabel} onMinus={() => shift(-1)} onPlus={() => shift(1)} />
+          <Stepper
+            label="due date"
+            value={dueLabel}
+            onMinus={() => shift(-1)}
+            onPlus={() => shift(1)}
+            onPressValue={
+              canPick
+                ? () => pickDayOf(due ? new Date(`${due}T12:00:00`) : new Date(), { min: new Date() }).then((d) => d && setDue(dayKey(d)))
+                : undefined
+            }
+          />
         </View>
       </Card>
       <Button label="Save" onPress={save} disabled={!title.trim()} />
