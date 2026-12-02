@@ -22,7 +22,7 @@ export function RoutineFields() {
             value={formatClock(s.wakeTime)}
             onMinus={() => shift('wakeTime', -STEP)}
             onPlus={() => shift('wakeTime', STEP)}
-            onPressValue={canPick ? () => pickClock(s.wakeTime).then((t) => t && update({ wakeTime: t })) : undefined}
+            onPressValue={canPick ? () => pickClock(s.wakeTime, 'I wake up at').then((t) => t && update({ wakeTime: t })) : undefined}
           />
         }
       />
@@ -35,7 +35,7 @@ export function RoutineFields() {
             value={formatClock(s.sleepTime)}
             onMinus={() => shift('sleepTime', -STEP)}
             onPlus={() => shift('sleepTime', STEP)}
-            onPressValue={canPick ? () => pickClock(s.sleepTime).then((t) => t && update({ sleepTime: t })) : undefined}
+            onPressValue={canPick ? () => pickClock(s.sleepTime, 'I go to sleep at').then((t) => t && update({ sleepTime: t })) : undefined}
           />
         }
       />

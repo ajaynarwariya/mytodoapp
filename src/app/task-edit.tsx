@@ -119,7 +119,7 @@ export default function TaskEdit() {
             onPlus={() => shift(1)}
             onPressValue={
               canPick
-                ? () => pickDayOf(due ? new Date(`${due}T12:00:00`) : new Date(), { min: new Date() }).then((d) => d && setDue(dayKey(d)))
+                ? () => pickDayOf(due ? new Date(`${due}T12:00:00`) : new Date(), { min: new Date(), title: 'Due date' }).then((d) => d && setDue(dayKey(d)))
                 : undefined
             }
           />

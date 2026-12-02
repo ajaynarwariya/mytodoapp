@@ -193,7 +193,7 @@ export default function SettingsScreen() {
                     value={formatClock(q.from)}
                     onMinus={() => set({ from: minutesToClock(clockToMinutes(q.from) - 15) })}
                     onPlus={() => set({ from: minutesToClock(clockToMinutes(q.from) + 15) })}
-                    onPressValue={canPick ? () => pickClock(q.from).then((t) => t && set({ from: t })) : undefined}
+                    onPressValue={canPick ? () => pickClock(q.from, `${q.label} from`).then((t) => t && set({ from: t })) : undefined}
                   />
                 }
               />
@@ -205,7 +205,7 @@ export default function SettingsScreen() {
                     value={formatClock(q.to)}
                     onMinus={() => set({ to: minutesToClock(clockToMinutes(q.to) - 15) })}
                     onPlus={() => set({ to: minutesToClock(clockToMinutes(q.to) + 15) })}
-                    onPressValue={canPick ? () => pickClock(q.to).then((t) => t && set({ to: t })) : undefined}
+                    onPressValue={canPick ? () => pickClock(q.to, `${q.label} to`).then((t) => t && set({ to: t })) : undefined}
                   />
                 }
                 last

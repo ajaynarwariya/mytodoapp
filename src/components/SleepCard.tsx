@@ -65,7 +65,7 @@ export function SleepCard({ usageAccess }: { usageAccess: boolean }) {
             value={formatTime(new Date(draft.start))}
             onMinus={() => shift('start', -STEP)}
             onPlus={() => shift('start', STEP)}
-            onPressValue={canPick ? () => pickAround(draft.start, draft.end, true).then((t) => t != null && setDraft({ ...draft, start: t })) : undefined}
+            onPressValue={canPick ? () => pickAround(draft.start, draft.end, true, 'Fell asleep at').then((t) => t != null && setDraft({ ...draft, start: t })) : undefined}
           />
         </View>
         <View style={styles.editRow}>
@@ -77,7 +77,7 @@ export function SleepCard({ usageAccess }: { usageAccess: boolean }) {
             value={formatTime(new Date(draft.end))}
             onMinus={() => shift('end', -STEP)}
             onPlus={() => shift('end', STEP)}
-            onPressValue={canPick ? () => pickAround(draft.end, draft.start, false).then((t) => t != null && setDraft({ ...draft, end: t })) : undefined}
+            onPressValue={canPick ? () => pickAround(draft.end, draft.start, false, 'Woke up at').then((t) => t != null && setDraft({ ...draft, end: t })) : undefined}
           />
         </View>
         <T v="caption" color={c.muted}>
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
  * Pick a clock time for one end of the night. The chosen time is placed on the day that
  * makes sense: falling asleep within the 24 hours before waking, waking within 24 hours after.
  */
-async function pickAround(current: number, other: number, isStart: boolean): Promise<number | null> {
-  const d = await pickTimeOf(new Date(current));
+async function pickAround(current: number, other: number, isStart: boolean, title: string): Promise<number | null> {
+  const d = await pickTimeOf(new Date(current), title);
   if (!d) return null;
   let t = d.getTime();
   const DAY = 24 * 60 * 60_000;

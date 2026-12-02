@@ -139,7 +139,7 @@ export function MealsSection() {
                 onMinus={() => setMeals({ times: { ...meals.times, [m.key]: minutesToClock(clockToMinutes(meals.times[m.key]) - 30) } })}
                 onPlus={() => setMeals({ times: { ...meals.times, [m.key]: minutesToClock(clockToMinutes(meals.times[m.key]) + 30) } })}
                 onPressValue={
-                  canPick ? () => pickClock(meals.times[m.key]).then((t) => t && setMeals({ times: { ...meals.times, [m.key]: t } })) : undefined
+                  canPick ? () => pickClock(meals.times[m.key], `${m.label} time`).then((t) => t && setMeals({ times: { ...meals.times, [m.key]: t } })) : undefined
                 }
               />
             </View>

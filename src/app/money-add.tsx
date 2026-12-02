@@ -187,7 +187,7 @@ export default function MoneyAdd() {
             value={dayLabel}
             onMinus={() => setDate(addDays(date, -1))}
             onPlus={() => dayKey(date) !== today && setDate(addDays(date, 1))}
-            onPressValue={canPick ? () => pickDayOf(date, { max: new Date() }).then((d) => d && setDate(d)) : undefined}
+            onPressValue={canPick ? () => pickDayOf(date, { max: new Date(), title: 'Payment date' }).then((d) => d && setDate(d)) : undefined}
           />
         </View>
       </Card>

@@ -132,7 +132,7 @@ function MedicineForm({ id }: { id?: string }) {
               value={formatClock(t)}
               onMinus={() => shift(i, -15)}
               onPlus={() => shift(i, 15)}
-              onPressValue={canPick ? () => pickClock(t).then((n) => n && setTimes(times.map((x, j) => (j === i ? n : x)))) : undefined}
+              onPressValue={canPick ? () => pickClock(t, `Dose ${i + 1} time`).then((n) => n && setTimes(times.map((x, j) => (j === i ? n : x)))) : undefined}
             />
             {times.length > 1 ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove dose ${i + 1}`} hitSlop={10} onPress={() => setTimes(times.filter((_, j) => j !== i))}>
@@ -213,7 +213,7 @@ function AppointmentForm({ id }: { id?: string }) {
             value={dayLabel}
             onMinus={() => setDate(addDays(date, -1))}
             onPlus={() => setDate(addDays(date, 1))}
-            onPressValue={canPick ? () => pickDayOf(date).then((d) => d && setDate(d)) : undefined}
+            onPressValue={canPick ? () => pickDayOf(date, { title: 'Visit day' }).then((d) => d && setDate(d)) : undefined}
           />
         </View>
         <View style={styles.inline}>
@@ -225,7 +225,7 @@ function AppointmentForm({ id }: { id?: string }) {
             value={date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
             onMinus={() => setDate(new Date(date.getTime() - 15 * 60_000))}
             onPlus={() => setDate(new Date(date.getTime() + 15 * 60_000))}
-            onPressValue={canPick ? () => pickTimeOf(date).then((d) => d && setDate(d)) : undefined}
+            onPressValue={canPick ? () => pickTimeOf(date, 'Visit time').then((d) => d && setDate(d)) : undefined}
           />
         </View>
         <Input label="Note" value={note} onChange={setNote} placeholder="Optional, e.g. go fasting, bring reports" />

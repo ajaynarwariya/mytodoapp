@@ -11,6 +11,7 @@ import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppLock } from '../components/AppLock';
+import { PickerHost } from '../components/PickerHost';
 import { registerBackgroundTask } from '../lib/background';
 import { ACTION_TOOK, setupHealthChannels } from '../lib/healthSync';
 import { setupMoneyChannel } from '../lib/money/sync';
@@ -96,6 +97,7 @@ export default function RootLayout() {
         </Stack.Protected>
       </Stack>
       {onboarded ? <AppLock /> : null}
+      <PickerHost />
     </SafeAreaProvider>
   );
 }
