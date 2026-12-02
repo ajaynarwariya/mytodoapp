@@ -55,6 +55,13 @@ const BANKS: [RegExp, string][] = [
   [/GPAY|GOOGLEPAY/, 'Google Pay'],
 ];
 
+/** True when the sender is a bank or payment app Aysa knows by name. */
+export function isKnownBank(address: string): boolean {
+  const a = address.toUpperCase().trim();
+  const code = a.includes('-') ? a.split('-')[1] : a;
+  return !!code && BANKS.some(([re]) => re.test(code));
+}
+
 /** "AD-HDFCBK-S" -> "HDFC". Unknown banks keep the sender code. */
 export function bankFromSender(address: string): string | null {
   const a = address.toUpperCase().trim();
@@ -71,7 +78,7 @@ const BALANCE =
 /** Bank and payment senders look like "AD-HDFCBK", "VM-SBIUPI", "JM-ICICIT-S". Phone numbers are ignored. */
 export function looksLikeBankSender(address: string): boolean {
   const a = address.toUpperCase().trim();
-  if (/^\+?\d{6,}$/.test(a)) return false;
+  if (/^\+?\d+$/.test(a) || /^[A-Z]{2}-\d+(-[A-Z])?$/.test(a)) return false; // phone numbers and numeric short codes
   return /^[A-Z]{2}-[A-Z0-9]{3,10}(-[A-Z])?$/.test(a) || /^[A-Z0-9]{5,10}$/.test(a);
 }
 
@@ -84,6 +91,8 @@ const SKIP = [
   /\b(declined|failed|unsuccessful|reversed? due)\b/i,
   /\bmandate\b|\bautopay (set|registered|created)\b/i,
   /\boffer\b|\bcashback upto\b|\bpre-?approved\b|\bloan of\b|\bapply now\b/i,
+  // Shop and brand promotions: "₹500 credited to your wallet, use code…", "flat 40% off", "voucher".
+  /\b(sale|discount|coupon|voucher|promo ?code|use code|shop now|order now|buy now|% ?off|flat \d+|limited time|hurry|valid (till|until|upto)|super ?coins?|gift card)\b/i,
 ];
 
 const DEBIT = /\b(debited|spent|paid|sent|withdrawn|withdrawal|purchase|deducted|transferred|txn of|dr\b)/i;
@@ -137,6 +146,8 @@ function findMerchant(body: string): string | null {
   return null;
 }
 
+const ACCOUNT_NO = /(a\/?c|acct|account|card)(?:\s*no\.?)?[^\d]{0,12}\d{3,4}\b/i;
+
 const MONEY_WORDS = /\b(a\/?c|acct|account|upi|card|txn|transaction|debit|credit|imps|neft|rtgs|transfer)/i;
 
 /**
@@ -149,6 +160,7 @@ export function isUnreadBankSms(address: string, body: string): boolean {
   if (SKIP.some((r) => r.test(text))) return false;
   if (!/(?:rs\.?|inr|₹)\s*[\d,]+|\b(?:debited|credited)\s+(?:by|with|for)?\s*[\d,]+/i.test(text)) return false;
   if (!MONEY_WORDS.test(text)) return false;
+  if (!isKnownBank(address) && !ACCOUNT_NO.test(text)) return false; // shop promotions are not missing payments
   return parseBankSms(address, body) == null;
 }
 
@@ -184,6 +196,9 @@ export function parseBankSms(address: string, body: string): ParsedSms | null {
   const isDebit = DEBIT.test(text);
   const isCredit = CREDIT.test(text);
   if (!isDebit && !isCredit) return null;
+  // Senders that are not a bank Aysa knows (shops, brands) only count when the SMS names your
+  // account or card number, like a real bank message does.
+  if (!isKnownBank(address) && !ACCOUNT_NO.test(text)) return null;
 
   // Amount: first money value, but not the balance ("Avl Bal Rs 1,234").
   const beforeBalance = text.split(/\b(?:avl\.?\s*bal|available balance|avbl bal|bal:)/i)[0];

@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { EmptyState } from '../../components/EmptyState';
 import { Bar, CategoryIcon, CategoryPicker, TxRow } from '../../components/money';
@@ -161,11 +161,26 @@ export default function Money() {
       ) : null}
 
       {accounts.length > 1 ? (
-        <Chips<string>
-          options={[{ label: 'All accounts', value: 'all' }, ...accounts.map((a) => ({ label: accountLabel(a, names), value: a.key }))]}
-          value={accountFilter}
-          onChange={setAccountFilter}
-        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }} style={{ marginHorizontal: -space[4] }}>
+          <View style={{ width: space[2] }} />
+          {[{ key: 'all', label: 'All accounts' }, ...accounts.map((a) => ({ key: a.key, label: accountLabel(a, names) }))].map((o) => {
+            const on = o.key === accountFilter;
+            return (
+              <Pressable
+                key={o.key}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                onPress={() => setAccountFilter(o.key)}
+                style={[styles.accChip, { borderColor: on ? c.brandTint : c.line, backgroundColor: on ? c.brandTint : 'transparent' }]}
+              >
+                <T v="label" color={on ? c.brand : c.ink} numberOfLines={1}>
+                  {o.label}
+                </T>
+              </Pressable>
+            );
+          })}
+          <View style={{ width: space[2] }} />
+        </ScrollView>
       ) : null}
 
       <Chips<Period>
@@ -522,6 +537,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', alignItems: 'flex-end', gap: space[3] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   inlineCard: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  accChip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space[4], paddingVertical: space[2], minHeight: 40, justifyContent: 'center' },
   accRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: 48 },
   chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space[1] },
   barCol: { flex: 1, alignItems: 'center', gap: space[1] },

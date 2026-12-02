@@ -24,7 +24,7 @@ export async function setupMoneyChannel() {
 const FIRST_IMPORT_DAYS = 31;
 
 /** Bump when the SMS reader learns something new; the inbox is then read again once. */
-const SMS_VERSION = 3;
+const SMS_VERSION = 4;
 
 /** Re-checks which payments are money moved between your own accounts. */
 export function refreshTransfers() {
@@ -45,7 +45,10 @@ export async function importBankSms(now = Date.now()): Promise<number> {
   const oldestSms = Math.min(firstWindow, ...st.txs.filter((t) => t.source === 'sms').map((t) => t.date));
   const since = reread ? oldestSms - 60_000 : st.lastSmsDate || firstWindow;
   const inbox = await AysaSms.readInbox(since, 3000);
-  if (reread) useMoney.getState().setSmsVersion(SMS_VERSION);
+  if (reread) {
+    useMoney.getState().setSmsVersion(SMS_VERSION);
+    useMoney.getState().dismissUnread('all'); // rebuilt below with the new rules
+  }
   if (!inbox.length) {
     refreshTransfers();
     return 0;
@@ -56,10 +59,14 @@ export async function importBankSms(now = Date.now()): Promise<number> {
   const enrich: Record<string, Partial<Tx>> = {};
   const bySms = new Map(st.txs.filter((t) => t.smsId).map((t) => [t.smsId!, t]));
   const all = () => [...useMoney.getState().txs, ...added];
+  const notMoney: string[] = [];
   for (const sms of inbox) {
     const p = parseBankSms(sms.address, sms.body);
     if (!p) {
       if (isUnreadBankSms(sms.address, sms.body)) unread.push(sms);
+      // Saved earlier by an older reader, but it is not a bank payment (e.g. a shop's cashback promo).
+      const old = bySms.get(sms.id);
+      if (reread && old?.source === 'sms') notMoney.push(old.id);
       continue;
     }
     const extra = { bank: p.bank, isCard: p.isCard, debitCard: p.debitCard, balance: p.balance, vpa: p.vpa, account: p.account };
@@ -102,6 +109,7 @@ export async function importBankSms(now = Date.now()): Promise<number> {
   const newest = Math.max(...inbox.map((m) => m.date));
   useMoney.getState().setLastSmsDate(Math.max(newest, st.lastSmsDate));
   if (Object.keys(enrich).length) useMoney.getState().enrichTxs(enrich);
+  if (notMoney.length) useMoney.getState().removeTxs(notMoney);
   if (unread.length) useMoney.getState().addUnread(unread);
   if (added.length) {
     useMoney.getState().addMany(added);

@@ -37,6 +37,7 @@ export interface MoneyState {
   addMany: (ts: Tx[]) => void;
   updateTx: (id: string, patch: Partial<Tx>) => void;
   deleteTx: (id: string) => void;
+  removeTxs: (ids: string[]) => void;
   /** Confirm a category and remember it for this merchant. */
   review: (id: string, category: string) => void;
   setBudgets: (b: Budgets) => void;
@@ -101,6 +102,10 @@ export const useMoney = create<MoneyState>()(
       addMany: (ts) => set((s) => ({ txs: [...s.txs, ...ts].sort((a, b) => b.date - a.date).slice(0, MAX_TXS) })),
       updateTx: (id, patch) => set((s) => ({ txs: s.txs.map((t) => (t.id === id ? { ...t, ...patch } : t)).sort((a, b) => b.date - a.date) })),
       deleteTx: (id) => set((s) => ({ txs: s.txs.filter((t) => t.id !== id) })),
+      removeTxs: (ids) => set((s) => {
+        const gone = new Set(ids);
+        return { txs: s.txs.filter((t) => !gone.has(t.id)) };
+      }),
       review: (id, category) =>
         set((s) => {
           const t = s.txs.find((x) => x.id === id);

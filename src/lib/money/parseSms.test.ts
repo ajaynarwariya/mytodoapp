@@ -121,3 +121,15 @@ test('card bills, investments, EMI, wallet, refunds and debit cards', () => {
   assert.equal(dc?.isCard, false);
   assert.equal(dc?.balance, 9200);
 });
+
+test('shop and brand promotions are not money', () => {
+  assert.equal(parseBankSms('VM-SNITCH', 'Rs.500 credited to your Snitch wallet! Use code NEW500, valid till Sunday.'), null);
+  assert.equal(parseBankSms('AD-ONTIRA', 'Congrats! Rs 1000 cashback credited. Shop now at Ontira, flat 40% off.'), null);
+  assert.equal(parseBankSms('JD-ATTIRA', 'Your order of Rs 1,499 has been received. Thank you for shopping!'), null);
+  assert.equal(parseBankSms('650022', 'Rs 200 credited to your account'), null);
+  assert.equal(parseBankSms('AD-650022', 'Rs 200 credited to A/c XX1234'), null);
+  // A small bank Aysa does not know by name still counts when it names your account.
+  assert.equal(parseBankSms('AX-SARASB', 'Rs.750 debited from A/c XX4411 on 02-12-26 UPI Ref 998877665544')?.amount, 750);
+  // Real bank SMS still work.
+  assert.equal(parseBankSms('VM-SBIUPI', 'Dear UPI user A/C X5678 debited by 120.0 on date 01Dec26 trf to RAHUL KUMAR Refno 433598765432')?.amount, 120);
+});
