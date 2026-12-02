@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { Children, useState, type ReactNode } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Appear } from './motion';
+import { useReducedMotion } from '../lib/motion';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
@@ -29,7 +32,18 @@ export function T({
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const { c } = useTheme();
-  const body = <View style={styles.screenInner}>{children}</View>;
+  // Sections fade and rise in one after another when a screen opens.
+  const body = (
+    <View style={styles.screenInner}>
+      {!scroll
+        ? children
+        : Children.toArray(children).map((child, i) => (
+        <Appear key={(child as { key?: string }).key ?? i} delay={Math.min(i, 8) * 45}>
+          {child}
+        </Appear>
+          ))}
+    </View>
+  );
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.surface }}>
       {scroll ? (
@@ -75,29 +89,46 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const { c } = useTheme();
+  const reduce = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  const [pressed, setPressed] = useState(false);
   const bg = kind === 'primary' ? c.brand : 'transparent';
   const fg = kind === 'primary' ? c.onBrand : c.brand;
+  const springTo = (to: number) => {
+    if (reduce) return;
+    Animated.spring(scale, { toValue: to, friction: 5, tension: 300, useNativeDriver: true }).start();
+  };
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        {
-          backgroundColor: bg,
-          borderColor: kind === 'outline' ? c.line : bg,
-          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
-          paddingHorizontal: kind === 'text' ? space[2] : space[4],
-        },
-      ]}
-    >
-      {icon}
-      <T v="label" color={fg} style={{ fontSize: 15, letterSpacing: 0 }}>
-        {label}
-      </T>
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        disabled={disabled}
+        onPress={onPress}
+        onPressIn={() => {
+          setPressed(true);
+          springTo(0.95);
+        }}
+        onPressOut={() => {
+          setPressed(false);
+          springTo(1);
+        }}
+        style={[
+          styles.button,
+          {
+            backgroundColor: bg,
+            borderColor: kind === 'outline' ? c.line : bg,
+            opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+            paddingHorizontal: kind === 'text' ? space[2] : space[4],
+          },
+        ]}
+      >
+        {icon}
+        <T v="label" color={fg} style={{ fontSize: 15, letterSpacing: 0 }}>
+          {label}
+        </T>
+      </Pressable>
+    </Animated.View>
   );
 }
 

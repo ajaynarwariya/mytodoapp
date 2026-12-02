@@ -3,6 +3,8 @@ import { Check, ChevronRight, Flame, Trash2, Wind } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { EmptyState } from './EmptyState';
+import { Confetti } from './motion';
 import { ProgressRing } from './ProgressRing';
 import { Button, Card, Chips, Row, SectionTitle, Stepper, T, Toggle } from './ui';
 import { AysaUsage } from '../../modules/aysa-usage';
@@ -56,6 +58,7 @@ export function TasksSection() {
   const list = tasksForToday(filtered, today, todayStart);
   const later = upcomingTasks(filtered, today);
   const open = list.filter((t) => !t.done).length;
+  const [burst, setBurst] = useState(0);
 
   const addQuick = () => {
     const title = quick.trim();
@@ -95,12 +98,23 @@ export function TasksSection() {
       <SectionTitle right={<T v="label" color={c.muted}>{open ? `${open} to do` : ''}</T>}>Today</SectionTitle>
       <Card style={{ paddingVertical: 0 }}>
         {list.length === 0 ? (
-          <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
-            Nothing planned. Add a task above.
-          </T>
+          <EmptyState text="Nothing planned yet. Add a task above and I’ll keep track of it." />
         ) : (
-          list.map((t, i) => <TaskRow key={t.id} t={t} today={today} last={i === list.length - 1} onToggle={() => toggleTask(t.id)} />)
+          list.map((t, i) => (
+            <TaskRow
+              key={t.id}
+              t={t}
+              today={today}
+              last={i === list.length - 1}
+              onToggle={() => {
+                // Last open task ticked off: celebrate.
+                if (!t.done && open === 1) setBurst((n) => n + 1);
+                toggleTask(t.id);
+              }}
+            />
+          ))
         )}
+        <Confetti run={burst} />
       </Card>
       {list.length > 0 && open === 0 ? (
         <T v="body" color={c.brand} style={{ textAlign: 'center' }}>
@@ -205,9 +219,7 @@ export function HabitsSection() {
 
       {habits.length === 0 ? (
         <Card>
-          <T v="body" color={c.muted}>
-            Habits repeat every day. Tick them off to build a 🔥 streak. Missing a day just starts a new streak.
-          </T>
+          <EmptyState text="Habits repeat every day. Tick them off to build a 🔥 streak. Missing a day just starts a new streak." />
         </Card>
       ) : (
         <Card style={{ gap: space[4] }}>

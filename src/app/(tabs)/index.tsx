@@ -12,7 +12,9 @@ import { WaterCard } from '../../components/WaterCard';
 import { formatINR, monthKey, spentOn, summarize } from '../../lib/money/money';
 import { countUnlocks, formatDuration } from '../../lib/phone';
 import { aysaDayKey, dayKey, greeting, isAwake } from '../../lib/schedule';
+import { DaySky, skyIsDark } from '../../components/DaySky';
 import { Nova } from '../../components/Nova';
+import { formatLeft, skyFor } from '../../lib/sky';
 import { tipFor } from '../../lib/tips';
 import { dayRange, useDayUsage, usePhoneStatus } from '../../lib/usePhone';
 import { updateWidget } from '../../lib/widget';
@@ -63,31 +65,40 @@ export default function Today() {
   const openTasks = tasksForToday(tasks, dayKey(new Date(todayStart)), todayStart).filter((t) => !t.done);
   const contactName = useBlock((s) => s.contactName);
   const contactPhone = useBlock((s) => s.contactPhone);
+  const sky = skyFor(now, settings.wakeTime, settings.sleepTime);
+  const skyInk = skyIsDark(sky.phase) ? '#ffffff' : '#16163a';
   const needsSetup =
     !!status?.native && (status.notifications !== 'granted' || !status.usageAccess || !status.batteryUnrestricted || !autostartDone);
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <T v="caption" color={c.muted}>
-            {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-          </T>
-          <T v="display" accessibilityRole="header">
-            {greeting(now)}
-            {settings.name ? `, ${settings.name}` : ''}
-          </T>
+      <DaySky phase={sky.phase} progress={sky.progress}>
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <T v="caption" color={skyInk} style={{ opacity: 0.85 }}>
+              {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+            </T>
+            <T v="display" accessibilityRole="header" color={skyInk}>
+              {greeting(now)}
+              {settings.name ? `, ${settings.name}` : ''}
+            </T>
+            <T v="label" color={skyInk} style={{ opacity: 0.9, marginTop: 2 }}>
+              {sky.phase === 'night'
+                ? `Sleep well · wake-up in ${formatLeft(sky.leftMs)}`
+                : `${formatLeft(sky.leftMs)} of your day left`}
+            </T>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            hitSlop={8}
+            onPress={() => router.push('/settings')}
+            style={styles.gear}
+          >
+            <Settings color={skyInk} size={24} strokeWidth={1.75} />
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-          hitSlop={8}
-          onPress={() => router.push('/settings')}
-          style={styles.gear}
-        >
-          <Settings color={c.ink} size={24} strokeWidth={1.75} />
-        </Pressable>
-      </View>
+      </DaySky>
 
       <Card style={[styles.tip, { backgroundColor: c.brandTint, borderColor: c.brandTint }]}>
         <Nova size={52} mood={isAwake(now, settings.wakeTime, settings.sleepTime) ? 'happy' : 'sleepy'} />

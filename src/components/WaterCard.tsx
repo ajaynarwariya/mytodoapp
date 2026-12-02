@@ -1,5 +1,8 @@
 import { Plus } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+
+import { Bounce, Confetti, DropFall } from './motion';
 
 import { ProgressRing } from './ProgressRing';
 import { Button, Card, T } from './ui';
@@ -17,6 +20,8 @@ export function WaterCard({ big = false }: { big?: boolean }) {
   const water = useAysa((s) => s.water);
   const addGlass = useAysa((s) => s.addGlass);
   const next = useNextReminder((s) => s.next);
+  const [drops, setDrops] = useState(0);
+  const [burst, setBurst] = useState(0);
 
   const count = glassesToday(water, settings).length;
   const goal = settings.waterGoal;
@@ -33,12 +38,19 @@ export function WaterCard({ big = false }: { big?: boolean }) {
 
   return (
     <Card style={big ? styles.bigCard : styles.card}>
-      <ProgressRing size={big ? 200 : 112} stroke={big ? 16 : 10} progress={count / goal}>
-        <T v={big ? 'display' : 'stat'}>{count}</T>
-        <T v="caption" color={c.muted}>
-          of {goal} glasses
-        </T>
-      </ProgressRing>
+      <View>
+        <ProgressRing size={big ? 200 : 112} stroke={big ? 16 : 10} progress={count / goal}>
+          <Bounce trigger={count}>
+            <T v={big ? 'display' : 'stat'} style={{ textAlign: 'center' }}>
+              {count}
+            </T>
+          </Bounce>
+          <T v="caption" color={c.muted}>
+            of {goal} glasses
+          </T>
+        </ProgressRing>
+        <DropFall run={drops} color="#22c3ff" />
+      </View>
       <View style={[styles.info, big && { alignItems: 'center' }]}>
         {!big ? <T v="title">Water</T> : null}
         <T v="body" color={c.muted} style={big ? { textAlign: 'center' } : undefined}>
@@ -49,10 +61,15 @@ export function WaterCard({ big = false }: { big?: boolean }) {
             label={big ? `Add a glass (${settings.glassMl} ml)` : 'Add a glass'}
             accessibilityLabel="Add a glass of water"
             icon={<Plus color={c.onBrand} size={20} strokeWidth={2} />}
-            onPress={() => addGlass()}
+            onPress={() => {
+              addGlass();
+              setDrops((n) => n + 1);
+              if (count + 1 === goal) setBurst((n) => n + 1);
+            }}
           />
         </View>
       </View>
+      <Confetti run={burst} />
     </Card>
   );
 }

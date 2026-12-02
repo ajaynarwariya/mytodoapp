@@ -5,6 +5,7 @@ import { ArrowLeftRight, ChevronLeft, ChevronRight, Landmark, MessageSquareText,
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { EmptyState } from '../../components/EmptyState';
 import { Bar, CategoryIcon, CategoryPicker, TxRow } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
 import { Button, Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
@@ -406,9 +407,13 @@ export default function Money() {
       ) : null}
       <Card style={{ paddingVertical: 0 }}>
         {shown.length === 0 ? (
-          <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
-            {query ? 'Nothing matches your search.' : `No transactions this ${unit} yet. Tap Add to log one.`}
-          </T>
+          query ? (
+            <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
+              Nothing matches your search.
+            </T>
+          ) : (
+            <EmptyState text={`No payments this ${unit} yet. Tap Add, or I’ll pick them up from your bank SMS.`} />
+          )
         ) : (
           shown.map((t, i) => (
             <TxRow
