@@ -68,6 +68,19 @@ export const METHOD_LABEL: Record<Tx['method'], string> = {
   other: 'Other',
 };
 
+/**
+ * Who the money went to or came from, for lists: "To Suraj Kumar", "From Priya Sharma".
+ * Without a name, what kind of payment it was ("UPI payment", "Money received").
+ */
+export function txTitle(t: Tx): string {
+  if (t.transfer) return t.merchant ? `${t.type === 'credit' ? 'From' : 'To'} ${t.merchant} (your account)` : 'Between your accounts';
+  if (t.merchant) return `${t.type === 'credit' ? 'From' : 'To'} ${t.merchant}`;
+  if (t.note) return t.note;
+  if (t.type === 'credit') return 'Money received';
+  if (t.method === 'cash') return 'Cash withdrawal';
+  return `${METHOD_LABEL[t.method] === 'Other' ? '' : `${METHOD_LABEL[t.method]} `}payment`.replace(/^p/, 'P');
+}
+
 export function TxRow({
   t,
   onPress,
@@ -88,7 +101,7 @@ export function TxRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${t.merchant ?? t.category}, ${credit ? 'received' : 'spent'} ${formatINR(t.amount)}`}
+      accessibilityLabel={`${txTitle(t)}, ${credit ? 'received' : 'spent'} ${formatINR(t.amount)}`}
       onPress={onPress}
       style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: c.line }]}
     >
@@ -97,7 +110,7 @@ export function TxRow({
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="task" numberOfLines={1}>
-          {t.merchant || t.note || t.category}
+          {txTitle(t)}
         </T>
         <T v="caption" color={c.muted} numberOfLines={1}>
           {t.transfer ? 'Own transfer' : t.category} · {METHOD_LABEL[t.method]} · {formatTime(new Date(t.date))}

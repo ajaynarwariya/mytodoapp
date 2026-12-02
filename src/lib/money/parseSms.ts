@@ -111,7 +111,7 @@ function cleanMerchant(raw: string): string | null {
   if (/^[\w.-]+@[\w.-]+$/.test(m)) m = m.split('@')[0];
   m = m.replace(/^(mr|mrs|ms|m\/s)\.?\s+/i, '');
   if (!m || m.length < 2 || /^\d+$/.test(m)) return null;
-  if (/^(your|a\/c|ac|account|upi|ref|on|the)$/i.test(m)) return null;
+  if (/^(your|a\/c|ac|account|upi|ref|on|the|rs|inr|you|us|cash|neft|imps|rtgs|ib|net banking|mobile banking)$/i.test(m)) return null;
   // Title-case shouty names: "SWIGGY LIMITED" -> "Swiggy Limited"
   if (m === m.toUpperCase()) m = m.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
   return m.slice(0, 40);
@@ -131,6 +131,16 @@ function findMerchant(body: string): string | null {
     /\btrf to\s+([A-Za-z0-9 ._&'-]{2,40}?)\s+(?:ref|refno|on)\b/i,
     // Credits: "from RAHUL KUMAR on" / "by NAME"
     /\bfrom\s+(?:VPA\s+)?([A-Za-z0-9@ ._&'-]{2,60}?)\s+(?:on|ref|upi)\b/i,
+    // "UPI/CR/433512345678/RAHUL KUMAR/SBIN/..." (credits and debits in UPI narration)
+    /UPI\/(?:CR|DR)\/\d+\/([^/\n]+?)(?:\/|\s+(?:Not|Avl|ref)|\.|$)/i,
+    // NEFT/RTGS/IMPS narration: "NEFT Cr-HDFC0001234-RAHUL KUMAR-..." (name after the IFSC code)
+    /\b(?:NEFT|RTGS|IMPS)\s*(?:Cr|Dr)?\s*[-/:]\s*[A-Z]{4}0[A-Z0-9]{6}\s*[-/]\s*([A-Za-z .&']{2,40}?)\s*(?:[-/]|$)/i,
+    // "sent to NAME", "paid to NAME", "transferred to NAME"
+    /\b(?:paid|sent|transferred|transfer)\s+to\s+(?:VPA\s+)?(?!(?:rs|inr)\b|₹|\d)([A-Za-z0-9@ ._&'-]{2,60}?)(?:\s+(?:on|ref|upi|via|using|from|a\/c|for)\b|\.|,|;|$)/i,
+    // "received from NAME", "credited by NAME"
+    /\b(?:received|credited|deposited)\s+(?:from|by)\s+(?:VPA\s+)?(?!(?:rs|inr)\b|₹|\d)([A-Za-z0-9@ ._&'-]{2,60}?)(?:\s+(?:on|ref|upi|via|in|to|into|a\/c)\b|\.|,|;|$)/i,
+    // "... on 02Dec26 by ANIL VERMA." (who sent it, at the end)
+    /\bby\s+(?!(?:rs|inr)\b|₹|\d)([A-Za-z][A-Za-z .&']{1,40}?)(?:\s+(?:on|ref|upi|via)\b|\.|,|;|$)/i,
     // Generic "towards NAME" / "Info: NAME"
     /\btowards\s+([A-Za-z0-9 ._&'-]{2,40}?)(?:\.|\s+on|\s+ref|$)/i,
     /\binfo:?\s*([A-Za-z0-9 ._&'/-]{2,40}?)(?:\.|\s+avl|\s+ref|$)/i,
@@ -143,6 +153,9 @@ function findMerchant(body: string): string | null {
       if (name && !/\b(bank|a\/?c|acct|account)\b/i.test(name)) return name;
     }
   }
+  // Transfer to / from another account number: the second account named is the other side.
+  const accs = [...body.matchAll(/(?:a\/?c|acct|account)(?:\s*no\.?)?[^\d]{0,12}(\d{3,4})\b/gi)].map((x) => x[1]);
+  if (accs.length >= 2 && accs[1] !== accs[0]) return `A/c ••${accs[1]}`;
   return null;
 }
 
@@ -238,7 +251,8 @@ export function parseBankSms(address: string, body: string): ParsedSms | null {
     amount: Math.round(amount * 100) / 100,
     type,
     method,
-    merchant: findMerchant(text),
+    // Who the money went to or came from; a UPI ID when the SMS shows no name.
+    merchant: findMerchant(text) ?? (vpa ? vpa[1].toLowerCase() : null),
     account: acc ? acc[2] : null,
     ref: ref ? ref[1] : null,
     bank: bankFromSender(address),

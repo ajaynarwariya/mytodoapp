@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { EmptyState } from '../../components/EmptyState';
-import { Bar, CategoryIcon, CategoryPicker, TxRow } from '../../components/money';
+import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
 import { Button, Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
 import { AysaSms, smsAvailable } from '../../../modules/aysa-usage/sms';
@@ -83,7 +83,7 @@ export default function Money() {
       (t) =>
         t.date >= from &&
         t.date < to &&
-        (!q || `${t.merchant ?? ''} ${t.note} ${t.category}`.toLowerCase().includes(q)),
+        (!q || `${t.merchant ?? ''} ${t.vpa ?? ''} ${t.note} ${t.category}`.toLowerCase().includes(q)),
     );
   }, [base, from, to, query]);
   const shown = showAll ? list : list.slice(0, 30);
@@ -410,7 +410,7 @@ export default function Money() {
           accessibilityLabel="Search transactions"
           value={query}
           onChangeText={setQuery}
-          placeholder="Search, e.g. Swiggy"
+          placeholder="Search a name, e.g. Swiggy or Rahul"
           placeholderTextColor={c.muted}
           style={[type.task, { flex: 1, color: c.ink, paddingVertical: space[2] }]}
         />
@@ -507,7 +507,7 @@ function ReviewItem({ t, onPick, onTransfer }: { t: Tx; onPick: (category: strin
     <View style={{ gap: space[2] }}>
       <View style={styles.inline}>
         <T v="task" style={{ flex: 1 }} numberOfLines={1}>
-          {t.merchant ?? (t.type === 'credit' ? 'Money received' : 'Payment')}
+          {txTitle(t)}
         </T>
         <T v="task" color={t.type === 'credit' ? c.brand : c.ink}>
           {t.type === 'credit' ? '+' : '−'}

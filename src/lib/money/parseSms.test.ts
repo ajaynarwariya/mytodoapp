@@ -133,3 +133,14 @@ test('shop and brand promotions are not money', () => {
   // Real bank SMS still work.
   assert.equal(parseBankSms('VM-SBIUPI', 'Dear UPI user A/C X5678 debited by 120.0 on date 01Dec26 trf to RAHUL KUMAR Refno 433598765432')?.amount, 120);
 });
+
+test('who you paid and who paid you', () => {
+  const who = (from: string, body: string) => parseBankSms(from, body)?.merchant ?? null;
+  assert.equal(who('AD-HDFCBK', 'Rs.500 sent to RAHUL KUMAR on 02-12-26 from A/c XX5678. UPI Ref 433512345678'), 'Rahul Kumar');
+  assert.equal(who('AD-HDFCBK', 'Rs.2000 received from PRIYA SHARMA on 02-12-26 in A/c XX5678. UPI Ref 433512345679'), 'Priya Sharma');
+  assert.equal(who('VM-SBIINB', 'Your A/c XX4799 credited by Rs.1500 on 02Dec26 by ANIL VERMA. Ref 433512345670'), 'Anil Verma');
+  assert.equal(who('AD-KOTAKB', 'Rs 350 credited to A/c XX8548. Info: UPI/CR/433512345671/SURESH YADAV/SBIN/okaxis'), 'Suresh Yadav');
+  assert.equal(who('AD-CANBNK', 'Rs.40000 credited to A/c XX7373 NEFT Cr-HDFC0001234-ACME PRIVATE LTD-ref 998877'), 'Acme Private Ltd');
+  assert.equal(who('AD-CANBNK', 'Rs.5000 debited from A/c XX373 and credited to A/c XX9581 via net banking. Ref 998877665544'), 'A/c ••9581');
+  assert.equal(who('AD-KOTAKB', 'Sent Rs.80.00 from Kotak Bank AC X9876 to 9876543210@ybl on 01-12-26.UPI Ref 433533334444.'), '9876543210@ybl');
+});

@@ -201,6 +201,11 @@ export default function MoneyAdd() {
                 {existing.type === 'credit' ? 'RECEIVED INTO' : 'PAID FROM'}
               </T>
               <T v="task">{account ?? existing.bank ?? 'Bank account'}</T>
+              {existing.vpa ? (
+                <T v="caption" color={c.muted}>
+                  {existing.type === 'credit' ? 'From' : 'To'} UPI ID: {existing.vpa}
+                </T>
+              ) : null}
               {existing.balance != null ? (
                 <T v="caption" color={c.muted}>
                   Balance after this: {`₹${existing.balance.toLocaleString('en-IN')}`}

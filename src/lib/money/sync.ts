@@ -73,7 +73,8 @@ export async function importBankSms(now = Date.now()): Promise<number> {
     const known = bySms.get(sms.id);
     if (known) {
       // Re-read: fill in details, and fix the category if you have not chosen one yet.
-      enrich[known.id] = !known.reviewed && p.hint && !useMoney.getState().memory[normalizeMerchant(known.merchant)] ? { ...extra, category: p.hint } : extra;
+      const fill = { ...extra, ...(!known.merchant && p.merchant ? { merchant: p.merchant } : {}) };
+      enrich[known.id] = !known.reviewed && p.hint && !useMoney.getState().memory[normalizeMerchant(known.merchant)] ? { ...fill, category: p.hint } : fill;
       continue;
     }
     const candidate = { amount: p.amount, type: p.type, date: sms.date, ref: p.ref, smsId: sms.id };
