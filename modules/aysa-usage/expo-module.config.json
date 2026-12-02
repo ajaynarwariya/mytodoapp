@@ -8,7 +8,8 @@
       "expo.modules.aysausage.AysaSmsModule",
       "expo.modules.aysausage.AysaStepsModule",
       "expo.modules.aysausage.AysaWidgetModule",
-      "expo.modules.aysausage.AysaBlockerModule"
+      "expo.modules.aysausage.AysaBlockerModule",
+      "expo.modules.aysausage.AysaAlarmModule"
     ]
   }
 }

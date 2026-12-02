@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { GlassSizeChips, IntervalChips, RoutineFields } from '../components/RoutineFields';
 import { Button, Card, Chips, Row, Screen, SectionTitle, Stepper, T, Toggle } from '../components/ui';
 import { canUseAppLock, confirmIdentity } from '../components/AppLock';
+import { AysaAlarm, alarmAvailable } from '../../modules/aysa-usage/alarm';
 import { AysaSms, smsAvailable } from '../../modules/aysa-usage/sms';
 import { askPermission, getPermission, sendTestReminder } from '../lib/notifications';
 import { useMoney } from '../store/useMoney';
@@ -25,6 +26,8 @@ export default function SettingsScreen() {
   const smsAutoAdd = useMoney((st) => st.smsAutoAdd);
   const setSmsAutoAdd = useMoney((st) => st.setSmsAutoAdd);
   const [lockMsg, setLockMsg] = useState('');
+  const [fullScreenOk, setFullScreenOk] = useState(() => AysaAlarm.canFullScreen());
+  const [testNote, setTestNote] = useState('');
   const life = useLife();
   const [quietLabel, setQuietLabel] = useState('');
   const contactName = useBlock((st) => st.contactName);
@@ -50,6 +53,7 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       getPermission().then(setPerm);
+      setFullScreenOk(AysaAlarm.canFullScreen());
     }, []),
   );
 
@@ -87,6 +91,58 @@ export default function SettingsScreen() {
 
       <SectionTitle>Daily routine</SectionTitle>
       <RoutineFields />
+
+      {alarmAvailable ? (
+        <>
+          <SectionTitle>Ring like an alarm</SectionTitle>
+          <Card style={{ gap: space[3] }}>
+            <T v="body" color={c.muted}>
+              Instead of a quiet notification, the reminder rings and fills the screen like an incoming call, even when the phone is locked,
+              until you tap a button.
+            </T>
+            <Row
+              title="Water"
+              hint="“I drank a glass” logs it for you"
+              right={<Toggle label="Water reminders ring like an alarm" value={s.waterAlarm} onChange={(waterAlarm) => update({ waterAlarm })} />}
+            />
+            <Row
+              title="Medicine"
+              hint="“I took it” marks the dose as taken"
+              right={<Toggle label="Medicine reminders ring like an alarm" value={s.medAlarm} onChange={(medAlarm) => update({ medAlarm })} />}
+              last
+            />
+            {(s.waterAlarm || s.medAlarm) && !fullScreenOk ? (
+              <Card style={{ gap: space[2], borderColor: c.sun }}>
+                <T v="task">One more step</T>
+                <T v="body" color={c.muted}>
+                  Android needs your OK to show full-screen alerts. Without it the alarm still rings, but only as a banner at the top.
+                </T>
+                <Button
+                  kind="outline"
+                  label="Allow full-screen alerts"
+                  onPress={() => {
+                    AysaAlarm.openFullScreenSettings();
+                    setTimeout(() => setFullScreenOk(AysaAlarm.canFullScreen()), 1500);
+                  }}
+                />
+              </Card>
+            ) : null}
+            {s.waterAlarm || s.medAlarm ? (
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button
+                  kind="text"
+                  label={testNote || 'Try it: ring in 10 seconds'}
+                  onPress={() => {
+                    AysaAlarm.schedule(`test:${Date.now()}`, new Date(Date.now() + 10_000), s.medAlarm && !s.waterAlarm ? 'med' : 'water', 'This is your Aysa alarm', 'Tap a button to stop it.');
+                    setTestNote('Ringing in 10 seconds… lock the phone to see it');
+                    setTimeout(() => setTestNote(''), 12_000);
+                  }}
+                />
+              </View>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
 
       <SectionTitle>Water reminders</SectionTitle>
       <Card style={{ gap: space[4] }}>

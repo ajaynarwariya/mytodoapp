@@ -1,0 +1,168 @@
+package expo.modules.aysausage
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.lang.ref.WeakReference
+
+// Alarm-style reminders for water and medicine: exact time (AlarmManager.setAlarmClock),
+// a ringing full-screen alert like an incoming call, and buttons that log the glass or dose.
+object AysaAlarms {
+  const val CHANNEL = "aysa_alarm_v1"
+  const val NOTIF_ID = 7301
+  const val ACTION_FIRE = "expo.modules.aysausage.ALARM_FIRE"
+  const val ACTION_DONE = "expo.modules.aysausage.ALARM_DONE"
+  const val ACTION_SNOOZE = "expo.modules.aysausage.ALARM_SNOOZE"
+  const val ACTION_DISMISS = "expo.modules.aysausage.ALARM_DISMISS"
+  private const val SNOOZE_MS = 10 * 60_000L
+  private val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+  /** The alarm screen that is showing, so a notification button can close it. */
+  var screen: WeakReference<android.app.Activity>? = null
+
+  fun prefs(ctx: Context) = ctx.getSharedPreferences("aysa_alarms", Context.MODE_PRIVATE)
+
+  private fun fireIntent(ctx: Context, id: String) =
+    Intent(ctx, AysaAlarmReceiver::class.java).setAction(ACTION_FIRE).putExtra("id", id)
+
+  /** Rings at `at` (ms). `kind` is "water" or "med"; `extra` is passed back with the button the person taps. */
+  fun schedule(ctx: Context, id: String, at: Long, kind: String, title: String, body: String, extra: String) {
+    val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+    val i = fireIntent(ctx, id).putExtra("kind", kind).putExtra("title", title).putExtra("body", body).putExtra("extra", extra)
+    val fire = PendingIntent.getBroadcast(ctx, id.hashCode(), i, FLAGS)
+    val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: Intent()
+    val show = PendingIntent.getActivity(ctx, id.hashCode(), launch, FLAGS)
+    try {
+      if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), fire)
+      } else {
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire)
+      }
+    } catch (e: SecurityException) {
+      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire)
+    }
+    val ids = HashSet(prefs(ctx).getStringSet("ids", emptySet()) ?: emptySet())
+    ids.add(id)
+    prefs(ctx).edit().putStringSet("ids", ids).apply()
+  }
+
+  /** Cancels every scheduled alarm whose id starts with `prefix` (e.g. "water:"). Snoozes are kept. */
+  fun cancelKind(ctx: Context, prefix: String) {
+    val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+    val ids = HashSet(prefs(ctx).getStringSet("ids", emptySet()) ?: emptySet())
+    val gone = ids.filter { it.startsWith(prefix) }
+    for (id in gone) {
+      val pi = PendingIntent.getBroadcast(ctx, id.hashCode(), fireIntent(ctx, id), FLAGS)
+      am.cancel(pi)
+      pi.cancel()
+    }
+    ids.removeAll(gone.toSet())
+    prefs(ctx).edit().putStringSet("ids", ids).apply()
+  }
+
+  fun forget(ctx: Context, id: String) {
+    val ids = HashSet(prefs(ctx).getStringSet("ids", emptySet()) ?: emptySet())
+    if (ids.remove(id)) prefs(ctx).edit().putStringSet("ids", ids).apply()
+  }
+
+  private fun ensureChannel(ctx: Context) {
+    if (Build.VERSION.SDK_INT < 26) return
+    val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+    if (nm.getNotificationChannel(CHANNEL) != null) return
+    val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+      ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+      ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    val ch = NotificationChannel(CHANNEL, "Alarms (water and medicine)", NotificationManager.IMPORTANCE_HIGH).apply {
+      description = "Rings like an alarm until you respond"
+      setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+      enableVibration(true)
+      vibrationPattern = longArrayOf(0, 800, 600, 800, 600, 800)
+      lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      setBypassDnd(true)
+    }
+    nm.createNotificationChannel(ch)
+  }
+
+  private fun actionIntent(ctx: Context, action: String, src: Intent, code: Int): PendingIntent {
+    val i = Intent(ctx, AysaAlarmReceiver::class.java).setAction(action).putExtras(src)
+    return PendingIntent.getBroadcast(ctx, code, i, FLAGS)
+  }
+
+  fun doneLabel(kind: String) = if (kind == "med") "I took it" else "I drank a glass"
+
+  /** Shows the ringing alert. On a locked or sleeping phone it opens the full-screen alarm. */
+  fun ring(ctx: Context, src: Intent) {
+    ensureChannel(ctx)
+    val kind = src.getStringExtra("kind") ?: "water"
+    val title = src.getStringExtra("title") ?: "Aysa"
+    val body = src.getStringExtra("body") ?: ""
+    val screenIntent = Intent(ctx, AysaAlarmActivity::class.java)
+      .putExtras(src)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+    val full = PendingIntent.getActivity(ctx, NOTIF_ID, screenIntent, FLAGS)
+    val icon = ctx.resources.getIdentifier("notification_icon", "drawable", ctx.packageName).takeIf { it != 0 }
+      ?: android.R.drawable.ic_lock_idle_alarm
+    val n = NotificationCompat.Builder(ctx, CHANNEL)
+      .setSmallIcon(icon)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setPriority(NotificationCompat.PRIORITY_MAX)
+      .setCategory(NotificationCompat.CATEGORY_ALARM)
+      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+      .setFullScreenIntent(full, true)
+      .setContentIntent(full)
+      .setOngoing(true)
+      .setAutoCancel(false)
+      .setTimeoutAfter(90_000)
+      .addAction(0, doneLabel(kind), actionIntent(ctx, ACTION_DONE, src, NOTIF_ID + 1))
+      .addAction(0, "Snooze 10 min", actionIntent(ctx, ACTION_SNOOZE, src, NOTIF_ID + 2))
+      .build()
+    n.flags = n.flags or Notification.FLAG_INSISTENT // keep ringing until answered
+    try {
+      ctx.getSystemService(NotificationManager::class.java)?.notify(NOTIF_ID, n)
+    } catch (e: SecurityException) {
+      // Notifications not allowed: nothing can ring.
+    }
+  }
+
+  /** A button was tapped (on the alarm screen or the notification). */
+  fun handle(ctx: Context, action: String, src: Intent) {
+    ctx.getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID)
+    val kind = src.getStringExtra("kind") ?: "water"
+    val extra = src.getStringExtra("extra") ?: ""
+    when (action) {
+      ACTION_DONE -> record(ctx, kind, "done", extra)
+      ACTION_SNOOZE -> {
+        val id = "snooze:${src.getStringExtra("id") ?: kind}:${System.currentTimeMillis()}"
+        schedule(ctx, id, System.currentTimeMillis() + SNOOZE_MS, kind, src.getStringExtra("title") ?: "Aysa", src.getStringExtra("body") ?: "", extra)
+        record(ctx, kind, "snooze", extra)
+      }
+      else -> record(ctx, kind, "dismiss", extra)
+    }
+    screen?.get()?.finish()
+    screen = null
+  }
+
+  private fun record(ctx: Context, kind: String, action: String, extra: String) {
+    val arr = try { JSONArray(prefs(ctx).getString("events", "[]")) } catch (e: Exception) { JSONArray() }
+    arr.put(JSONObject().put("kind", kind).put("action", action).put("extra", extra).put("at", System.currentTimeMillis()))
+    prefs(ctx).edit().putString("events", arr.toString()).apply()
+  }
+
+  /** Buttons tapped since last time, as JSON; clears them. */
+  fun takeEvents(ctx: Context): String {
+    val s = prefs(ctx).getString("events", "[]") ?: "[]"
+    prefs(ctx).edit().putString("events", "[]").apply()
+    return s
+  }
+}

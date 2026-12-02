@@ -1,0 +1,113 @@
+package expo.modules.aysausage
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.lang.ref.WeakReference
+import java.text.DateFormat
+import java.util.Date
+
+// Full-screen alarm, like an incoming call: big icon, what it is for, and two big buttons.
+class AysaAlarmActivity : Activity() {
+  private val handler = Handler(Looper.getMainLooper())
+
+  private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+  private fun label(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+    text = s
+    setTextColor(color)
+    textSize = size
+    gravity = Gravity.CENTER
+    if (bold) setTypeface(typeface, Typeface.BOLD)
+    setPadding(0, dp(4), 0, dp(4))
+  }
+
+  private fun button(text: String, filled: Boolean, onClick: () -> Unit) = Button(this).apply {
+    this.text = text
+    isAllCaps = false
+    textSize = 18f
+    setTypeface(typeface, Typeface.BOLD)
+    setTextColor(if (filled) Color.parseColor("#0D0B33") else Color.parseColor("#ECEBFF"))
+    background = GradientDrawable().apply {
+      cornerRadius = dp(32).toFloat()
+      if (filled) setColor(Color.parseColor("#8F84FF")) else setStroke(dp(2), Color.parseColor("#3A3B66"))
+    }
+    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(14) }
+    setOnClickListener { onClick() }
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    // Show over the lock screen and switch the screen on.
+    if (Build.VERSION.SDK_INT >= 27) {
+      setShowWhenLocked(true)
+      setTurnScreenOn(true)
+    } else {
+      @Suppress("DEPRECATION")
+      window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    }
+    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    AysaAlarms.screen = WeakReference<Activity>(this)
+
+    val kind = intent.getStringExtra("kind") ?: "water"
+    val title = intent.getStringExtra("title") ?: "Aysa"
+    val body = intent.getStringExtra("body") ?: ""
+    val ink = Color.parseColor("#ECEBFF")
+    val muted = Color.parseColor("#A3A5C8")
+
+    val icon = TextView(this).apply {
+      text = if (kind == "med") "💊" else "💧"
+      textSize = 64f
+      gravity = Gravity.CENTER
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.parseColor("#24225A"))
+      }
+      layoutParams = LinearLayout.LayoutParams(dp(150), dp(150)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(24) }
+    }
+
+    val root = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setPadding(dp(28), dp(48), dp(28), dp(40))
+      setBackgroundColor(Color.parseColor("#0D0E1F"))
+      addView(label(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()), 18f, muted))
+      addView(label("Aysa", 15f, Color.parseColor("#8F84FF"), true))
+      addView(icon)
+      addView(label(title, 28f, ink, true))
+      addView(label(body, 17f, muted))
+      addView(LinearLayout(context).apply { layoutParams = LinearLayout.LayoutParams(1, dp(32)) })
+      addView(button(AysaAlarms.doneLabel(kind), true) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_DONE, intent); finish() })
+      addView(button("Snooze 10 min", false) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_SNOOZE, intent); finish() })
+      addView(label("", 6f, muted))
+      addView(TextView(context).apply {
+        text = "Dismiss"
+        setTextColor(muted)
+        textSize = 15f
+        gravity = Gravity.CENTER
+        setPadding(0, dp(12), 0, dp(12))
+        setOnClickListener { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_DISMISS, intent); finish() }
+      })
+    }
+    setContentView(root)
+    // Stop after 90 seconds, like the notification.
+    handler.postDelayed({ if (!isFinishing) finish() }, 90_000)
+  }
+
+  override fun onDestroy() {
+    handler.removeCallbacksAndMessages(null)
+    if (AysaAlarms.screen?.get() === this) AysaAlarms.screen = null
+    super.onDestroy()
+  }
+}

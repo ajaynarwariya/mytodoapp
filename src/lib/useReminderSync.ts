@@ -1,5 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+
+import { applyAlarmEvents } from './alarms';
 import { create } from 'zustand';
 
 import { rescheduleBedtime, rescheduleWater } from './notifications';
@@ -67,6 +69,7 @@ export function useReminderSync(enabled: boolean) {
   const run = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      applyAlarmEvents(); // buttons tapped on ringing alarms while the app was closed
       collectWidgetGlasses();
       updateWidget();
       const { settings: s, water: w } = useAysa.getState();

@@ -3,6 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { AysaUsage } from '../../modules/aysa-usage';
+import { applyAlarmEvents } from './alarms';
 import { nudgeGentleApps, writeBlockRules } from './blockSync';
 import { checkBadges, collectDay, rescheduleReports } from './daily';
 import { checkRefills, refreshSteps } from './healthSync';
@@ -41,6 +42,7 @@ export async function checkEyeRest(now = Date.now()): Promise<void> {
 /** Everything Aysa does in the background. Also called when the app opens. */
 export async function runAysaChecks(): Promise<void> {
   if (!useAysa.getState().onboarded) return;
+  applyAlarmEvents();
   collectWidgetGlasses();
   writeBlockRules();
   const st = useAysa.getState();

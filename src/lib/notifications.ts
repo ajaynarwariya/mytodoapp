@@ -1,4 +1,6 @@
 import * as Notifications from 'expo-notifications';
+
+import { AysaAlarm, alarmAvailable } from '../../modules/aysa-usage/alarm';
 import { Platform } from 'react-native';
 
 import { afterQuiet, inQuietHours } from './insights';
@@ -82,7 +84,9 @@ async function cancelWater() {
 export async function rescheduleWater(settings: Settings, water: number[]): Promise<Date | null> {
   if (Platform.OS === 'web') return null;
   await cancelWater();
+  AysaAlarm.cancelKind('water:');
   if (!settings.waterReminders) return null;
+  const asAlarm = settings.waterAlarm && alarmAvailable;
   if ((await getPermission()) !== 'granted') return null;
 
   const now = new Date();
@@ -116,6 +120,10 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
       r.kind === 'morning'
         ? `Good morning${settings.name ? `, ${settings.name}` : ''}! Start the day with a glass of water.`
         : `${nudges[i++ % nudges.length]} (${count} of ${settings.waterGoal} today)`;
+    if (asAlarm) {
+      AysaAlarm.schedule(`water:${r.at.getTime()}`, r.at, 'water', r.kind === 'morning' ? 'Good morning! Water first' : 'Time for water', body);
+      continue;
+    }
     await Notifications.scheduleNotificationAsync({
       content: {
         title: r.kind === 'morning' ? 'Aysa · Water' : 'Aysa · Drink water',

@@ -13,6 +13,10 @@ export interface Settings {
   waterGoal: number; // glasses per day
   glassMl: number;
   waterReminders: boolean;
+  /** Water reminders ring like an alarm (full screen, until answered) instead of a notification. */
+  waterAlarm: boolean;
+  /** Medicine reminders ring like an alarm. */
+  medAlarm: boolean;
   waterIntervalMin: number;
   theme: ThemeChoice;
   bedtimeReminder: boolean;
@@ -56,6 +60,8 @@ export const defaultSettings: Settings = {
   waterGoal: 8,
   glassMl: 250,
   waterReminders: true,
+  waterAlarm: false,
+  medAlarm: false,
   waterIntervalMin: 90,
   theme: 'system',
   bedtimeReminder: true,

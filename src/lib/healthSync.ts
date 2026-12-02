@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { AysaAlarm, alarmAvailable } from '../../modules/aysa-usage/alarm';
 import { AysaSteps } from '../../modules/aysa-usage/steps';
 import { daysLeft, doseKey, sittingTooLong, updateSteps } from './health';
 import { addDays, aysaDayKey, dayKey, formatClock, isAwake } from './schedule';
@@ -46,13 +47,27 @@ export async function rescheduleHealth(now = new Date()) {
   await Promise.all(
     all.filter((n) => TAGS.includes(String(n.content.data?.tag))).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
+  AysaAlarm.cancelKind('med:');
   if ((await Notifications.getPermissionsAsync()).status !== 'granted') return;
   const h = useHealth.getState();
+  const medAlarm = useAysa.getState().settings.medAlarm && alarmAvailable;
 
   for (const m of h.medicines.filter((x) => x.active)) {
     const food = m.food === 'before' ? ' before food' : m.food === 'after' ? ' after food' : '';
     for (const time of m.times) {
       const [hh, mm] = time.split(':').map(Number);
+      if (medAlarm) {
+        // Ring at the dose time today and tomorrow, unless already taken. Re-planned every few minutes.
+        for (const offset of [0, 1]) {
+          const day = addDays(now, offset);
+          const at = new Date(day);
+          at.setHours(hh, mm, 0, 0);
+          const dk = dayKey(day);
+          if (at <= now || h.doses[doseKey(m.id, dk, time)]) continue;
+          AysaAlarm.schedule(`med:${m.id}:${dk}:${time}`, at, 'med', `${m.name}`, `Time for ${m.dose}${food}.`, JSON.stringify({ medId: m.id, day: dk, time }));
+        }
+        continue;
+      }
       await Notifications.scheduleNotificationAsync({
         content: {
           title: `Aysa · ${m.name}`,
