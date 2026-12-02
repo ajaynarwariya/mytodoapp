@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { CategoryPicker, METHOD_LABEL } from '../components/money';
-import { Button, Card, Chips, Screen, Stepper, T } from '../components/ui';
+import { Button, Card, Chips, Screen, Stepper, T, Toggle } from '../components/ui';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, guessCategory, type PayMethod, type Tx, type TxType } from '../lib/money/money';
 import { autoMarkBills, checkBudgets, rescheduleMoneyReminders } from '../lib/money/sync';
 import { addDays, dayKey } from '../lib/schedule';
@@ -27,6 +27,7 @@ export default function MoneyAdd() {
   const [note, setNote] = useState(existing?.note ?? '');
   const [date, setDate] = useState(existing ? new Date(existing.date) : new Date());
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [transfer, setTransferOn] = useState(!!existing?.transfer);
 
   const value = Number(amount.replace(/,/g, ''));
   const valid = isFinite(value) && value > 0;
@@ -62,8 +63,9 @@ export default function MoneyAdd() {
     if (existing) {
       updateTx(existing.id, patch);
       review(existing.id, category);
+      if (transfer !== !!existing.transfer) useMoney.getState().setTransfer(existing.id, transfer);
     } else {
-      const t = { id: newId(), ...patch };
+      const t: Tx = { id: newId(), ...patch, transfer, transferByUser: transfer || undefined };
       addTx(t);
       if (t.merchant) review(t.id, category);
       autoMarkBills([t]);
@@ -176,6 +178,18 @@ export default function MoneyAdd() {
             onMinus={() => setDate(addDays(date, -1))}
             onPlus={() => dayKey(date) !== today && setDate(addDays(date, 1))}
           />
+        </View>
+      </Card>
+
+      <Card>
+        <View style={styles.dateRow}>
+          <View style={{ flex: 1 }}>
+            <T v="task">Own transfer</T>
+            <T v="caption" color={c.muted}>
+              Money moved between your own accounts. Not counted as spending or income.
+            </T>
+          </View>
+          <Toggle label="Own transfer" value={transfer} onChange={setTransferOn} />
         </View>
       </Card>
 

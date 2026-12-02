@@ -11,7 +11,58 @@ export interface ParsedSms {
   merchant: string | null;
   account: string | null; // last digits of account / card
   ref: string | null;
+  /** Bank name from the sender, e.g. "HDFC". */
+  bank: string | null;
+  /** True when the digits belong to a credit/debit card rather than a bank account. */
+  isCard: boolean;
+  /** Balance after this payment ("Avl Bal Rs 1,234"), if the SMS says. Not set for card limits. */
+  balance: number | null;
+  /** UPI ID of the other side, if the SMS shows one. */
+  vpa: string | null;
 }
+
+const BANKS: [RegExp, string][] = [
+  [/SBI/, 'SBI'],
+  [/HDFC/, 'HDFC'],
+  [/ICICI/, 'ICICI'],
+  [/AXIS/, 'Axis'],
+  [/KOTAK/, 'Kotak'],
+  [/PNB/, 'PNB'],
+  [/BOB|BARODA/, 'Bank of Baroda'],
+  [/CANBNK|CANARA/, 'Canara'],
+  [/UNION|UBOI/, 'Union Bank'],
+  [/IDFC/, 'IDFC First'],
+  [/YESB/, 'Yes Bank'],
+  [/INDUS/, 'IndusInd'],
+  [/PAYTM|PYTM/, 'Paytm Bank'],
+  [/AIRBNK|AIRTEL/, 'Airtel Bank'],
+  [/AUBANK|AUSFB/, 'AU Bank'],
+  [/FEDBNK|FEDERAL/, 'Federal'],
+  [/IDBI/, 'IDBI'],
+  [/BOIIND|BKID/, 'Bank of India'],
+  [/INDBNK|INDIAN/, 'Indian Bank'],
+  [/CENTBK|CBOI/, 'Central Bank'],
+  [/IOB/, 'IOB'],
+  [/RBL/, 'RBL'],
+  [/JUPITER/, 'Jupiter'],
+  [/FIMONY|EPIFI/, 'Fi'],
+  [/SLICE/, 'slice'],
+  [/PHONPE|PHONEPE/, 'PhonePe'],
+  [/GPAY|GOOGLEPAY/, 'Google Pay'],
+];
+
+/** "AD-HDFCBK-S" -> "HDFC". Unknown banks keep the sender code. */
+export function bankFromSender(address: string): string | null {
+  const a = address.toUpperCase().trim();
+  const code = a.includes('-') ? a.split('-')[1] : a;
+  if (!code) return null;
+  for (const [re, name] of BANKS) if (re.test(code)) return name;
+  return code;
+}
+
+const BALANCE =
+  /\b(?:avl\.?\s*bal(?:ance)?|avbl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|a\/c\s+bal(?:ance)?|clear\s+bal(?:ance)?|bal(?:ance)?)\b\s*(?:is|:|-)?\s*(?:rs\.?|inr|₹)?\s*:?\s*([\d,]+(?:\.\d{1,2})?)/i;
+
 
 /** Bank and payment senders look like "AD-HDFCBK", "VM-SBIUPI", "JM-ICICIT-S". Phone numbers are ignored. */
 export function looksLikeBankSender(address: string): boolean {
@@ -82,6 +133,21 @@ function findMerchant(body: string): string | null {
   return null;
 }
 
+const MONEY_WORDS = /\b(a\/?c|acct|account|upi|card|txn|transaction|debit|credit|imps|neft|rtgs|transfer)/i;
+
+/**
+ * A bank SMS about money that Aysa could not turn into a payment.
+ * Used to list "Bank SMS Aysa couldn't read" so nothing goes missing silently.
+ */
+export function isUnreadBankSms(address: string, body: string): boolean {
+  if (!looksLikeBankSender(address)) return false;
+  const text = body.replace(/\s+/g, ' ').trim();
+  if (SKIP.some((r) => r.test(text))) return false;
+  if (!/(?:rs\.?|inr|₹)\s*[\d,]+|\b(?:debited|credited)\s+(?:by|with|for)?\s*[\d,]+/i.test(text)) return false;
+  if (!MONEY_WORDS.test(text)) return false;
+  return parseBankSms(address, body) == null;
+}
+
 export function parseBankSms(address: string, body: string): ParsedSms | null {
   if (!looksLikeBankSender(address)) return null;
   const text = body.replace(/\s+/g, ' ').trim();
@@ -114,7 +180,11 @@ export function parseBankSms(address: string, body: string): ParsedSms | null {
   else if (/\bcard\b/i.test(text)) method = 'card';
   else if (/\b(neft|imps|rtgs|net ?banking|ib)\b/i.test(text)) method = 'netbanking';
 
-  const acc = text.match(/(?:a\/?c|acct|account|card)(?:\s*no\.?)?[^\d]{0,12}(\d{3,4})\b/i);
+  const acc = text.match(/(a\/?c|acct|account|card)(?:\s*no\.?)?[^\d]{0,12}(\d{3,4})\b/i);
+  const isCard = !!acc && /card/i.test(acc[1]);
+  const bal = isCard || /avl\.?\s*lmt|available limit|credit limit/i.test(text) ? null : text.match(BALANCE);
+  const balance = bal ? Number(bal[1].replace(/,/g, '')) : null;
+  const vpa = text.match(/\b([a-z0-9][\w.-]{1,60}@[a-z]{2,20})\b/i);
   const ref = text.match(/(?:ref(?:\s*no)?|refno|utr|upi ref|upi)[\s:.#-]*(\d{6,})/i);
 
   return {
@@ -122,7 +192,11 @@ export function parseBankSms(address: string, body: string): ParsedSms | null {
     type,
     method,
     merchant: findMerchant(text),
-    account: acc ? acc[1] : null,
+    account: acc ? acc[2] : null,
     ref: ref ? ref[1] : null,
+    bank: bankFromSender(address),
+    isCard,
+    balance: balance != null && isFinite(balance) ? balance : null,
+    vpa: vpa ? vpa[1].toLowerCase() : null,
   };
 }

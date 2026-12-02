@@ -77,11 +77,11 @@ export function TxRow({ t, onPress, last }: { t: Tx; onPress: () => void; last?:
           {t.merchant || t.note || t.category}
         </T>
         <T v="caption" color={c.muted} numberOfLines={1}>
-          {t.category} · {METHOD_LABEL[t.method]} · {formatTime(new Date(t.date))}
+          {t.transfer ? 'Own transfer' : t.category} · {METHOD_LABEL[t.method]} · {formatTime(new Date(t.date))}
           {t.source === 'sms' ? ' · from SMS' : ''}
         </T>
       </View>
-      <T v="task" color={credit ? c.brand : c.ink} style={{ fontVariant: ['tabular-nums'] }}>
+      <T v="task" color={t.transfer ? c.muted : credit ? c.brand : c.ink} style={{ fontVariant: ['tabular-nums'] }}>
         {credit ? '+' : '−'}
         {formatINR(t.amount, t.amount % 1 !== 0).replace('−', '')}
       </T>

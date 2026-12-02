@@ -18,6 +18,18 @@ export interface Tx {
   ref?: string | null;
   account?: string | null;
   smsId?: string;
+  /** Bank name from the SMS sender, e.g. "HDFC". */
+  bank?: string | null;
+  /** The digits are a card, not a bank account. */
+  isCard?: boolean;
+  /** Balance after this payment, from the SMS. */
+  balance?: number | null;
+  /** UPI ID of the other side, from the SMS. */
+  vpa?: string | null;
+  /** Money moved between your own accounts: not spending, not income. */
+  transfer?: boolean;
+  /** You set `transfer` yourself, so Aysa will not change it. */
+  transferByUser?: boolean;
 }
 
 export const EXPENSE_CATEGORIES = [
@@ -102,6 +114,8 @@ export function shiftMonth(key: string, by: number): string {
 export interface MonthSummary {
   spent: number;
   income: number;
+  /** Moved between your own accounts (left out of spent and income). */
+  moved: number;
   byCategory: { category: string; amount: number }[];
   count: number;
 }
@@ -112,8 +126,11 @@ export function summarize(txs: Tx[], key: string): MonthSummary {
   const cats = new Map<string, number>();
   let spent = 0;
   let income = 0;
+  let moved = 0;
   for (const t of inMonth) {
-    if (t.type === 'debit') {
+    if (t.transfer) {
+      if (t.type === 'debit') moved += t.amount;
+    } else if (t.type === 'debit') {
       spent += t.amount;
       cats.set(t.category, (cats.get(t.category) ?? 0) + t.amount);
     } else income += t.amount;
@@ -121,13 +138,14 @@ export function summarize(txs: Tx[], key: string): MonthSummary {
   return {
     spent: round2(spent),
     income: round2(income),
+    moved: round2(moved),
     byCategory: [...cats.entries()].map(([category, amount]) => ({ category, amount: round2(amount) })).sort((a, b) => b.amount - a.amount),
     count: inMonth.length,
   };
 }
 
 export function spentOn(txs: Tx[], dayStart: number, dayEnd: number): number {
-  return round2(txs.filter((t) => t.type === 'debit' && t.date >= dayStart && t.date < dayEnd).reduce((n, t) => n + t.amount, 0));
+  return round2(txs.filter((t) => t.type === 'debit' && !t.transfer && t.date >= dayStart && t.date < dayEnd).reduce((n, t) => n + t.amount, 0));
 }
 
 export interface Budgets {
@@ -196,7 +214,7 @@ export function toCsv(txs: Tx[]): string {
     rows.push([
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
       `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
-      t.type === 'debit' ? 'Expense' : 'Income',
+      t.transfer ? 'Own transfer' : t.type === 'debit' ? 'Expense' : 'Income',
       t.amount.toFixed(2),
       t.category,
       t.merchant ?? '',

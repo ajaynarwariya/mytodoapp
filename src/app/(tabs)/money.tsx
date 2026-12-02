@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { router, useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { ChevronLeft, ChevronRight, MessageSquareText, Plus, Search } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -20,7 +20,8 @@ import {
   toCsv,
   type Tx,
 } from '../../lib/money/money';
-import { importBankSms } from '../../lib/money/sync';
+import { accountKey, accountLabel, deriveAccounts, totalBalance } from '../../lib/money/accounts';
+import { importBankSms, refreshTransfers } from '../../lib/money/sync';
 import { useMoney } from '../../store/useMoney';
 import { radius, space, type } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
@@ -36,32 +37,42 @@ export default function Money() {
   const [smsOk, setSmsOk] = useState(AysaSms.hasPermission());
   const [showAll, setShowAll] = useState(false);
   const [section, setSection] = useState<'spending' | 'bills' | 'goals' | 'lend'>('spending');
+  const [accountFilter, setAccountFilter] = useState<string>('all');
+  const names = useMoney((s) => s.accountNames);
+  const hidden = useMoney((s) => s.hiddenAccounts);
+  const unreadCount = useMoney((s) => s.unread.length);
+  const setTransfer = useMoney((s) => s.setTransfer);
+  const accounts = useMemo(() => deriveAccounts(txs), [txs]);
+  const balance = totalBalance(accounts, hidden);
+  const base = useMemo(() => (accountFilter === 'all' ? txs : txs.filter((t) => accountKey(t) === accountFilter)), [txs, accountFilter]);
 
   useFocusEffect(
     useCallback(() => {
       setSmsOk(AysaSms.hasPermission());
+      refreshTransfers();
       importBankSms().catch(() => {});
     }, []),
   );
 
-  const s = useMemo(() => summarize(txs, month), [txs, month]);
+  const s = useMemo(() => summarize(base, month), [base, month]);
   const { from, to, days } = monthBounds(month);
   const isCurrent = month === monthKey(new Date());
   const daysLeft = isCurrent ? days - new Date().getDate() + 1 : 0;
   const left = budgets.monthly > 0 ? budgets.monthly - s.spent : 0;
-  const toReview = txs.filter((t) => !t.reviewed);
+  const toReview = base.filter((t) => !t.reviewed && t.date >= from && t.date < to);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return txs.filter(
+    return base.filter(
       (t) =>
         t.date >= from &&
         t.date < to &&
         (!q || `${t.merchant ?? ''} ${t.note} ${t.category}`.toLowerCase().includes(q)),
     );
-  }, [txs, from, to, query]);
+  }, [base, from, to, query]);
   const shown = showAll ? list : list.slice(0, 30);
-  const queryTotal = query.trim() ? list.filter((t) => t.type === 'debit').reduce((n, t) => n + t.amount, 0) : 0;
+  const biggest = useMemo(() => list.filter((t) => t.type === 'debit' && !t.transfer).sort((a, b) => b.amount - a.amount).slice(0, 5), [list]);
+  const queryTotal = query.trim() ? list.filter((t) => t.type === 'debit' && !t.transfer).reduce((n, t) => n + t.amount, 0) : 0;
 
   const allowSms = async () => {
     const ok = await AysaSms.requestPermission();
@@ -104,6 +115,42 @@ export default function Money() {
       {section !== 'spending' ? null : (
         <>
 
+      <Pressable accessibilityRole="button" onPress={() => router.push('/accounts')}>
+        <Card style={styles.inlineCard}>
+          <Landmark color={c.brand} size={22} strokeWidth={1.75} />
+          <View style={{ flex: 1 }}>
+            <T v="caption" color={c.muted}>
+              BANK BALANCE
+            </T>
+            <T v="title">{balance == null ? 'Not known yet' : formatINR(balance)}</T>
+            <T v="caption" color={c.muted}>
+              {accounts.length ? `${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'} · tap to name them` : 'My accounts'}
+            </T>
+          </View>
+          <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+        </Card>
+      </Pressable>
+
+      {unreadCount ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/accounts')}>
+          <Card style={[styles.inlineCard, { borderColor: c.sun }]}>
+            <TriangleAlert color={c.sun} size={20} strokeWidth={1.75} />
+            <T v="body" style={{ flex: 1 }}>
+              {unreadCount} bank {unreadCount === 1 ? 'SMS' : 'SMS'} Aysa couldn’t read. Tap to see and share {unreadCount === 1 ? 'it' : 'them'}.
+            </T>
+            <ChevronRight color={c.muted} size={20} strokeWidth={1.75} />
+          </Card>
+        </Pressable>
+      ) : null}
+
+      {accounts.length > 1 ? (
+        <Chips<string>
+          options={[{ label: 'All accounts', value: 'all' }, ...accounts.map((a) => ({ label: accountLabel(a, names), value: a.key }))]}
+          value={accountFilter}
+          onChange={setAccountFilter}
+        />
+      ) : null}
+
       <View style={styles.month}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={10} onPress={() => setMonth(shiftMonth(month, -1))} style={styles.arrow}>
           <ChevronLeft color={c.ink} size={22} strokeWidth={1.75} />
@@ -140,6 +187,14 @@ export default function Money() {
             </T>
           </View>
         </View>
+        {s.moved > 0 ? (
+          <View style={styles.inline}>
+            <ArrowLeftRight color={c.muted} size={16} strokeWidth={1.75} />
+            <T v="caption" color={c.muted} style={{ flex: 1 }}>
+              {formatINR(s.moved)} moved between your own accounts. Not counted as spent or income.
+            </T>
+          </View>
+        ) : null}
         {budgets.monthly > 0 ? (
           <>
             <Bar value={s.spent} max={budgets.monthly} over={s.spent > budgets.monthly} />
@@ -176,7 +231,7 @@ export default function Money() {
           <SectionTitle>Check {toReview.length === 1 ? 'this payment' : `${toReview.length} payments`}</SectionTitle>
           <Card style={{ gap: space[4] }}>
             {toReview.slice(0, 5).map((t) => (
-              <ReviewItem key={t.id} t={t} onPick={(cat) => review(t.id, cat)} />
+              <ReviewItem key={t.id} t={t} onPick={(cat) => review(t.id, cat)} onTransfer={() => setTransfer(t.id, true)} />
             ))}
             {toReview.length > 5 ? (
               <T v="caption" color={c.muted}>
@@ -184,6 +239,20 @@ export default function Money() {
               </T>
             ) : null}
           </Card>
+        </>
+      ) : null}
+
+      {biggest.length && !query.trim() ? (
+        <>
+          <SectionTitle>Biggest payments</SectionTitle>
+          <Card style={{ paddingVertical: 0 }}>
+            {biggest.map((t, i) => (
+              <TxRow key={t.id} t={t} last={i === biggest.length - 1} onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })} />
+            ))}
+          </Card>
+          <T v="caption" color={c.muted} style={{ marginTop: -space[3] }}>
+            One of these is money to your own account? Open it and switch on “Own transfer”.
+          </T>
         </>
       ) : null}
 
@@ -253,7 +322,7 @@ export default function Money() {
   );
 }
 
-function ReviewItem({ t, onPick }: { t: Tx; onPick: (category: string) => void }) {
+function ReviewItem({ t, onPick, onTransfer }: { t: Tx; onPick: (category: string) => void; onTransfer: () => void }) {
   const { c } = useTheme();
   const cats = t.type === 'credit' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   // Put the guess first.
@@ -273,6 +342,14 @@ function ReviewItem({ t, onPick }: { t: Tx; onPick: (category: string) => void }
         {new Date(t.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · tap the right category
       </T>
       <CategoryPicker categories={ordered} value={null} onChange={onPick} />
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button
+          kind="text"
+          label={t.type === 'credit' ? 'Not income: from my own account' : 'Not spending: to my own account'}
+          icon={<ArrowLeftRight color={c.brand} size={16} strokeWidth={1.75} />}
+          onPress={onTransfer}
+        />
+      </View>
     </View>
   );
 }
@@ -283,5 +360,6 @@ const styles = StyleSheet.create({
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row', alignItems: 'flex-end', gap: space[3] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  inlineCard: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   search: { flexDirection: 'row', alignItems: 'center', gap: space[2], borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], marginBottom: -space[3] },
 });

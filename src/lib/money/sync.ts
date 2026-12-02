@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 
 import { AysaSms } from '../../../modules/aysa-usage/sms';
 import { budgetAlerts, findDuplicate, formatINR, guessCategory, normalizeMerchant, type Tx } from './money';
-import { parseBankSms } from './parseSms';
+import { detectTransfers } from './accounts';
+import { isUnreadBankSms, parseBankSms } from './parseSms';
 import { daysUntil, matchesBill, nextDue, periodKey } from './plans';
 import { newId, useMoney } from '../../store/useMoney';
 
@@ -22,6 +23,15 @@ export async function setupMoneyChannel() {
 /** On first use, look back this far so the current month is filled in. */
 const FIRST_IMPORT_DAYS = 31;
 
+/** Bump when the SMS reader learns something new; the inbox is then read again once. */
+const SMS_VERSION = 2;
+
+/** Re-checks which payments are money moved between your own accounts. */
+export function refreshTransfers() {
+  const { txs, myName, myVpas, transferMemory, applyTransfers } = useMoney.getState();
+  applyTransfers(detectTransfers(txs, { myName, myVpas, memory: transferMemory }));
+}
+
 /**
  * Reads new bank SMS and adds them as transactions (category guessed, waiting for review).
  * Returns how many were added. Safe to call often.
@@ -29,21 +39,43 @@ const FIRST_IMPORT_DAYS = 31;
 export async function importBankSms(now = Date.now()): Promise<number> {
   const st = useMoney.getState();
   if (!st.smsAutoAdd || !AysaSms.hasPermission()) return 0;
-  const since = st.lastSmsDate || now - FIRST_IMPORT_DAYS * 24 * 60 * 60_000;
-  const inbox = await AysaSms.readInbox(since, 1000);
-  if (!inbox.length) return 0;
+  const firstWindow = now - FIRST_IMPORT_DAYS * 24 * 60 * 60_000;
+  // A newer reader goes over the whole first window again to fill in bank, balance and UPI ID.
+  const reread = st.lastSmsDate > 0 && st.smsVersion < SMS_VERSION;
+  const oldestSms = Math.min(firstWindow, ...st.txs.filter((t) => t.source === 'sms').map((t) => t.date));
+  const since = reread ? oldestSms - 60_000 : st.lastSmsDate || firstWindow;
+  const inbox = await AysaSms.readInbox(since, 3000);
+  if (reread) useMoney.getState().setSmsVersion(SMS_VERSION);
+  if (!inbox.length) {
+    refreshTransfers();
+    return 0;
+  }
 
   const added: Tx[] = [];
+  const unread: { id: string; address: string; body: string; date: number }[] = [];
+  const enrich: Record<string, Partial<Tx>> = {};
+  const bySms = new Map(st.txs.filter((t) => t.smsId).map((t) => [t.smsId!, t]));
   const all = () => [...useMoney.getState().txs, ...added];
   for (const sms of inbox) {
     const p = parseBankSms(sms.address, sms.body);
-    if (!p) continue;
+    if (!p) {
+      if (isUnreadBankSms(sms.address, sms.body)) unread.push(sms);
+      continue;
+    }
+    const extra = { bank: p.bank, isCard: p.isCard, balance: p.balance, vpa: p.vpa, account: p.account };
+    const known = bySms.get(sms.id);
+    if (known) {
+      enrich[known.id] = extra;
+      continue;
+    }
     const candidate = { amount: p.amount, type: p.type, date: sms.date, ref: p.ref, smsId: sms.id };
     const dup = findDuplicate(all(), candidate);
     if (dup) {
       // Fill in what the SMS knows that a manual entry did not.
       if (dup.source === 'manual' && !dup.ref) {
-        useMoney.getState().updateTx(dup.id, { ref: p.ref, merchant: dup.merchant ?? p.merchant, account: p.account, smsId: sms.id });
+        useMoney.getState().updateTx(dup.id, { ref: p.ref, merchant: dup.merchant ?? p.merchant, ...extra, smsId: sms.id });
+      } else if (dup.balance == null && p.balance != null) {
+        enrich[dup.id] = { ...enrich[dup.id], balance: p.balance };
       }
       continue;
     }
@@ -62,19 +94,23 @@ export async function importBankSms(now = Date.now()): Promise<number> {
       // Known merchant: no need to ask again.
       reviewed: !!memory[normalizeMerchant(p.merchant)],
       ref: p.ref,
-      account: p.account,
       smsId: sms.id,
+      ...extra,
     });
   }
   const newest = Math.max(...inbox.map((m) => m.date));
-  useMoney.getState().setLastSmsDate(newest);
+  useMoney.getState().setLastSmsDate(Math.max(newest, st.lastSmsDate));
+  if (Object.keys(enrich).length) useMoney.getState().enrichTxs(enrich);
+  if (unread.length) useMoney.getState().addUnread(unread);
   if (added.length) {
     useMoney.getState().addMany(added);
     autoMarkBills(added);
   }
+  refreshTransfers();
 
   // Tell the user about new expenses found in the background (not the first big import).
-  const fresh = added.filter((t) => t.type === 'debit' && now - t.date < 2 * 60 * 60_000);
+  const ids = new Set(added.map((t) => t.id));
+  const fresh = useMoney.getState().txs.filter((t) => ids.has(t.id) && t.type === 'debit' && !t.transfer && now - t.date < 2 * 60 * 60_000);
   if (st.lastSmsDate && fresh.length && Platform.OS !== 'web') {
     const total = fresh.reduce((n, t) => n + t.amount, 0);
     await Notifications.scheduleNotificationAsync({

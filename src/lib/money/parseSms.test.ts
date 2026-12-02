@@ -87,3 +87,21 @@ test('sender detection', () => {
   assert.equal(looksLikeBankSender('JM-ICICIT-S'), true);
   assert.equal(looksLikeBankSender('9876543210'), false);
 });
+
+test('bank, balance, card and UPI ID', async () => {
+  const { bankFromSender, isUnreadBankSms } = await import('./parseSms.ts');
+  assert.equal(bankFromSender('AD-HDFCBK-S'), 'HDFC');
+  assert.equal(bankFromSender('VM-SBIUPI'), 'SBI');
+  const a = parseBankSms('VM-SBIUPI', 'Dear UPI user A/C X5678 debited by 120.0 on date 01Dec26 trf to RAHUL KUMAR Refno 433598765432. Avl Bal Rs 4,560.25 -SBI');
+  assert.equal(a?.bank, 'SBI');
+  assert.equal(a?.balance, 4560.25);
+  assert.equal(a?.amount, 120);
+  const card = parseBankSms('VK-HDFCBK', 'Rs.2,999.00 spent on HDFC Bank Card x4455 at AMAZON PAY on 2026-12-01:19:20:11. Avl Lmt: Rs.45,000.00.');
+  assert.equal(card?.isCard, true);
+  assert.equal(card?.balance, null);
+  const k = parseBankSms('BZ-KOTAKB', 'Sent Rs.80.00 from Kotak Bank AC X9876 to blinkit@hdfcbank on 01-12-26.UPI Ref 433533334444.');
+  assert.equal(k?.vpa, 'blinkit@hdfcbank');
+  assert.equal(isUnreadBankSms('AD-HDFCBK', 'Your A/c XX1234 has a txn of INR 500 pending'), false); // "txn of" is read as a debit
+  assert.equal(isUnreadBankSms('AD-XYZBNK', 'Amount INR 500 moved via IMPS on A/c XX1234'), true);
+  assert.equal(isUnreadBankSms('AD-HDFCBK', 'Your OTP for txn of Rs 500 is 123456'), false);
+});
