@@ -12,7 +12,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:text="Aysa"
-    android:textColor="#FF14201D"
+    android:textColor="#FF16163A"
     android:textSize="15sp"
     android:textStyle="bold" />
 
@@ -27,7 +27,7 @@
       android:layout_width="0dp"
       android:layout_height="wrap_content"
       android:layout_weight="1"
-      android:textColor="#FF0F6B5C"
+      android:textColor="#FF4B3BE0"
       android:textSize="13sp" />
 
     <TextView
@@ -35,7 +35,7 @@
       android:layout_width="0dp"
       android:layout_height="wrap_content"
       android:layout_weight="1"
-      android:textColor="#FF14201D"
+      android:textColor="#FF16163A"
       android:textSize="13sp" />
 
     <TextView
@@ -43,7 +43,7 @@
       android:layout_width="0dp"
       android:layout_height="wrap_content"
       android:layout_weight="1"
-      android:textColor="#FF14201D"
+      android:textColor="#FF16163A"
       android:textSize="13sp" />
   </LinearLayout>
 
@@ -54,7 +54,7 @@
     android:layout_marginTop="6dp"
     android:ellipsize="end"
     android:maxLines="1"
-    android:textColor="#FF566763"
+    android:textColor="#FF5D5F80"
     android:textSize="13sp" />
 
   <TextView

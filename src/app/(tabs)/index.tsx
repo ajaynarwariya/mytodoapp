@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight, Phone, Settings, ShieldAlert, Smartphone, Sparkles, Wallet } from 'lucide-react-native';
+import { ChevronRight, Phone, Settings, ShieldAlert, Smartphone, Wallet } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,8 @@ import { Card, Screen, T } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
 import { formatINR, monthKey, spentOn, summarize } from '../../lib/money/money';
 import { countUnlocks, formatDuration } from '../../lib/phone';
-import { aysaDayKey, dayKey, greeting } from '../../lib/schedule';
+import { aysaDayKey, dayKey, greeting, isAwake } from '../../lib/schedule';
+import { Nova } from '../../components/Nova';
 import { tipFor } from '../../lib/tips';
 import { dayRange, useDayUsage, usePhoneStatus } from '../../lib/usePhone';
 import { updateWidget } from '../../lib/widget';
@@ -89,7 +90,7 @@ export default function Today() {
       </View>
 
       <Card style={[styles.tip, { backgroundColor: c.brandTint, borderColor: c.brandTint }]}>
-        <Sparkles color={c.brand} size={20} strokeWidth={1.75} />
+        <Nova size={52} mood={isAwake(now, settings.wakeTime, settings.sleepTime) ? 'happy' : 'sleepy'} />
         <T v="body" style={{ flex: 1 }}>
           {tipFor(now, { glasses: count, goal: settings.waterGoal, sleepTime: settings.sleepTime })}
         </T>

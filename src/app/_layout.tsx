@@ -107,18 +107,18 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#F4F7F6' }} contentContainerStyle={{ padding: 16, paddingTop: 56, gap: 12 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: '#0F6B5C' }}>Something went wrong in Aysa</Text>
-      <Text style={{ fontSize: 15, color: '#33403D' }}>Please tap Share and send this error so it can be fixed.</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: '#F5F5FB' }} contentContainerStyle={{ padding: 16, paddingTop: 56, gap: 12 }}>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: '#4B3BE0' }}>Something went wrong in Aysa</Text>
+      <Text style={{ fontSize: 15, color: '#2F3052' }}>Please tap Share and send this error so it can be fixed.</Text>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Pressable accessibilityRole="button" onPress={() => Share.share({ message: text }).catch(() => {})} style={{ backgroundColor: '#0F6B5C', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20 }}>
+        <Pressable accessibilityRole="button" onPress={() => Share.share({ message: text }).catch(() => {})} style={{ backgroundColor: '#4B3BE0', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20 }}>
           <Text style={{ color: '#fff', fontWeight: '600' }}>Share error</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={retry} style={{ borderColor: '#0F6B5C', borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20 }}>
-          <Text style={{ color: '#0F6B5C', fontWeight: '600' }}>Try again</Text>
+        <Pressable accessibilityRole="button" onPress={retry} style={{ borderColor: '#4B3BE0', borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20 }}>
+          <Text style={{ color: '#4B3BE0', fontWeight: '600' }}>Try again</Text>
         </Pressable>
       </View>
-      <Text selectable style={{ fontSize: 12, fontFamily: 'monospace', color: '#1B2422' }}>
+      <Text selectable style={{ fontSize: 12, fontFamily: 'monospace', color: '#16163A' }}>
         {text}
       </Text>
     </ScrollView>

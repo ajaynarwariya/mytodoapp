@@ -27,12 +27,12 @@ class AysaCrashActivity : Activity() {
       text = "Aysa closed because of an error"
       textSize = 20f
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(Color.parseColor("#0F6B5C"))
+      setTextColor(Color.parseColor("#4B3BE0"))
     }
     val hint = TextView(this).apply {
       text = "Please tap Share and send this to whoever is fixing Aysa. It only contains the error, no personal data."
       textSize = 15f
-      setTextColor(Color.parseColor("#33403D"))
+      setTextColor(Color.parseColor("#2F3052"))
       setPadding(0, pad / 2, 0, pad / 2)
     }
     val share = Button(this).apply {
@@ -65,17 +65,17 @@ class AysaCrashActivity : Activity() {
       text = report
       textSize = 12f
       typeface = Typeface.MONOSPACE
-      setTextColor(Color.parseColor("#1B2422"))
+      setTextColor(Color.parseColor("#16163A"))
       setTextIsSelectable(true)
     }
     val col = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       setPadding(pad, pad * 3, pad, pad * 2)
-      setBackgroundColor(Color.parseColor("#F4F7F6"))
+      setBackgroundColor(Color.parseColor("#F5F5FB"))
       addView(title); addView(hint); addView(buttons); addView(body)
     }
     setContentView(ScrollView(this).apply {
-      setBackgroundColor(Color.parseColor("#F4F7F6"))
+      setBackgroundColor(Color.parseColor("#F5F5FB"))
       addView(col)
     })
   }

@@ -9,7 +9,7 @@
     "android": {
       "package": "com.ajaynarwariya.aysa",
       "adaptiveIcon": {
-        "backgroundColor": "#0F6B5C",
+        "backgroundColor": "#4B3BE0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,16 +31,16 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#F4F7F6",
+          "backgroundColor": "#F5F5FB",
           "dark": {
-            "backgroundColor": "#0E1413"
+            "backgroundColor": "#0D0E1F"
           }
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#0F6B5C",
+          "color": "#4B3BE0",
           "icon": "./assets/notification-icon.png"
         }
       ],

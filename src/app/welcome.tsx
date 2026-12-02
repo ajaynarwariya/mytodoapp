@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
+import { Nova } from '../components/Nova';
 import { GlassSizeChips, RoutineFields } from '../components/RoutineFields';
 import { Button, Card, Screen, T } from '../components/ui';
 import { askPermission } from '../lib/notifications';
@@ -23,13 +24,14 @@ export default function Welcome() {
 
   return (
     <Screen>
-      <View style={{ gap: space[2] }}>
+      <View style={{ gap: space[2], alignItems: 'center' }}>
+        <Nova size={148} mood="cheer" />
         <T v="display" accessibilityRole="header" style={{ fontSize: 44, lineHeight: 48 }}>
-          Aysa
+          Hi, I’m Nova
         </T>
-        <T v="body" color={c.muted}>
-          Your day, looked after. Aysa reminds you to drink water, sleep on time and put the phone down. Let’s set it up
-          for your day.
+        <T v="body" color={c.muted} style={{ textAlign: 'center' }}>
+          Your Aysa buddy. I’ll remind you to drink water, sleep on time and put the phone down, and keep an eye on your
+          money. Let’s set up your day.
         </T>
       </View>
 

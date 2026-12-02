@@ -33,10 +33,10 @@ class AysaBlockActivity : Activity() {
     text = label
     isAllCaps = false
     textSize = 16f
-    setTextColor(if (filled) Color.parseColor("#062A24") else Color.parseColor("#E7EEEC"))
+    setTextColor(if (filled) Color.parseColor("#0D0B33") else Color.parseColor("#ECEBFF"))
     background = GradientDrawable().apply {
       cornerRadius = dp(12).toFloat()
-      if (filled) setColor(Color.parseColor("#4FC7B0")) else setStroke(dp(1), Color.parseColor("#2A3532"))
+      if (filled) setColor(Color.parseColor("#8F84FF")) else setStroke(dp(1), Color.parseColor("#2A2B4A"))
     }
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(12) }
   }
@@ -57,12 +57,12 @@ class AysaBlockActivity : Activity() {
     val contactName = rules?.optString("contactName", "") ?: ""
     val contactPhone = rules?.optString("contactPhone", "") ?: ""
 
-    val ink = Color.parseColor("#E7EEEC")
-    val muted = Color.parseColor("#9AAEA9")
+    val ink = Color.parseColor("#ECEBFF")
+    val muted = Color.parseColor("#A3A5C8")
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
-      setBackgroundColor(Color.parseColor("#0E1413"))
+      setBackgroundColor(Color.parseColor("#0D0E1F"))
       setPadding(dp(28), dp(48), dp(28), dp(48))
     }
     val (title, body) = when (reason) {
@@ -70,7 +70,7 @@ class AysaBlockActivity : Activity() {
       "focus" -> Pair("Focus time", "$label is paused until your focus session ends. You’ve got this.")
       else -> Pair("$label limit reached", "You’ve used your time for today. Take a short walk, drink some water, or call a friend.")
     }
-    root.addView(text("Aysa", 15f, Color.parseColor("#4FC7B0"), true))
+    root.addView(text("Aysa", 15f, Color.parseColor("#8F84FF"), true))
     root.addView(text(title, 26f, ink, true))
     root.addView(text(body, 16f, muted))
 
