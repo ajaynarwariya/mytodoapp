@@ -144,3 +144,23 @@ test('who you paid and who paid you', () => {
   assert.equal(who('AD-CANBNK', 'Rs.5000 debited from A/c XX373 and credited to A/c XX9581 via net banking. Ref 998877665544'), 'A/c ••9581');
   assert.equal(who('AD-KOTAKB', 'Sent Rs.80.00 from Kotak Bank AC X9876 to 9876543210@ybl on 01-12-26.UPI Ref 433533334444.'), '9876543210@ybl');
 });
+
+// Typical layouts of the user's banks (Kotak, Canara, SBI). Numbers and names are made up.
+test('Kotak, Canara and SBI message layouts', () => {
+  const k1 = parseBankSms('AD-KOTAKB-S', 'Sent Rs.35.00 from Kotak Bank AC X8548 to lalchandra@ybl on 02-12-26.UPI Ref 433512340001. Not you, kotak.com/KBANKT/Fraud');
+  assert.equal(k1?.amount, 35); assert.equal(k1?.type, 'debit'); assert.equal(k1?.account, '8548'); assert.equal(k1?.bank, 'Kotak'); assert.equal(k1?.merchant, 'lalchandra');
+  const k2 = parseBankSms('AD-KOTAKB-S', 'Received Rs.500.00 in your Kotak Bank AC X8548 from priya@okaxis on 02-12-26.UPI Ref:433512340002.');
+  assert.equal(k2?.type, 'credit'); assert.equal(k2?.amount, 500); assert.equal(k2?.merchant, 'priya');
+  const c1 = parseBankSms('JD-CANBNK-S', 'An amount of INR 5,000.00 has been DEBITED to your account XXX373 on 02/12/2026. Total Avail.bal INR 12,000.00. - Canara Bank');
+  assert.equal(c1?.type, 'debit'); assert.equal(c1?.amount, 5000); assert.equal(c1?.account, '373'); assert.equal(c1?.balance, 12000); assert.equal(c1?.bank, 'Canara');
+  const c2 = parseBankSms('JD-CANBNK-S', 'An amount of INR 40,000.00 has been CREDITED to your account XXX7373 on 01/12/2026 towards NEFT-ACME PRIVATE LTD. Total Avail.bal INR 52,601.00 - Canara Bank');
+  assert.equal(c2?.type, 'credit'); assert.equal(c2?.amount, 40000); assert.equal(c2?.balance, 52601);
+  const c3 = parseBankSms('JD-CANBNK-S', 'Rs.3,000.00 spent on your Canara Bank Credit Card XX7657 at AMAZON on 02-12-26. Avl Lmt Rs.47,000.00');
+  assert.equal(c3?.isCard, true); assert.equal(c3?.balance, null); assert.equal(c3?.amount, 3000);
+  const s1 = parseBankSms('VM-SBIUPI-S', 'Dear UPI user A/C X4799 debited by 500.0 on date 02Dec26 trf to SURAJ KUMAR SHAR Refno 433512340003. If not u? call 1800111109. -SBI');
+  assert.equal(s1?.amount, 500); assert.equal(s1?.merchant, 'Suraj Kumar Shar'); assert.equal(s1?.account, '4799');
+  const s2 = parseBankSms('VM-SBIUPI-S', 'Dear SBI UPI User, ur A/cX4799 credited by Rs500 on 02Dec26 by (Ref no 433512340004)');
+  assert.equal(s2?.type, 'credit'); assert.equal(s2?.amount, 500); assert.equal(s2?.merchant, null);
+  const s3 = parseBankSms('AX-SBIINB-S', 'Your A/C XXXXX4799 has a debit by transfer of Rs 1,200.00 on 02/12/26. Avl Bal Rs 28,801.00.-SBI');
+  assert.equal(s3?.type, 'debit'); assert.equal(s3?.amount, 1200); assert.equal(s3?.balance, 28801);
+});

@@ -95,8 +95,8 @@ const SKIP = [
   /\b(sale|discount|coupon|voucher|promo ?code|use code|shop now|order now|buy now|% ?off|flat \d+|limited time|hurry|valid (till|until|upto)|super ?coins?|gift card)\b/i,
 ];
 
-const DEBIT = /\b(debited|spent|paid|sent|withdrawn|withdrawal|purchase|deducted|transferred|txn of|dr\b)/i;
-const CREDIT = /\b(credited|received|deposited|refund(ed)?|cr\b)/i;
+const DEBIT = /\b(debited|spent|paid|sent|withdrawn|withdrawal|purchase|deducted|transferred|txn of|dr\b|debit\b(?!\s*card))/i;
+const CREDIT = /\b(credited|received|deposited|refund(ed)?|cr\b|credit\b(?!\s*(card|limit|score|bill)))/i;
 
 const AMOUNT = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
 // SBI style: "debited by 250.0" (no currency word)
@@ -111,6 +111,7 @@ function cleanMerchant(raw: string): string | null {
   if (/^[\w.-]+@[\w.-]+$/.test(m)) m = m.split('@')[0];
   m = m.replace(/^(mr|mrs|ms|m\/s)\.?\s+/i, '');
   if (!m || m.length < 2 || /^\d+$/.test(m)) return null;
+  if (/^(rs|inr|₹)\.?\s*[\d,.]+$/i.test(m)) return null; // an amount, not a name
   if (/^(your|a\/c|ac|account|upi|ref|on|the|rs|inr|you|us|cash|neft|imps|rtgs|ib|net banking|mobile banking)$/i.test(m)) return null;
   // Title-case shouty names: "SWIGGY LIMITED" -> "Swiggy Limited"
   if (m === m.toUpperCase()) m = m.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
@@ -136,11 +137,11 @@ function findMerchant(body: string): string | null {
     // NEFT/RTGS/IMPS narration: "NEFT Cr-HDFC0001234-RAHUL KUMAR-..." (name after the IFSC code)
     /\b(?:NEFT|RTGS|IMPS)\s*(?:Cr|Dr)?\s*[-/:]\s*[A-Z]{4}0[A-Z0-9]{6}\s*[-/]\s*([A-Za-z .&']{2,40}?)\s*(?:[-/]|$)/i,
     // "sent to NAME", "paid to NAME", "transferred to NAME"
-    /\b(?:paid|sent|transferred|transfer)\s+to\s+(?:VPA\s+)?(?!(?:rs|inr)\b|₹|\d)([A-Za-z0-9@ ._&'-]{2,60}?)(?:\s+(?:on|ref|upi|via|using|from|a\/c|for)\b|\.|,|;|$)/i,
+    /\b(?:paid|sent|transferred|transfer)\s+to\s+(?:VPA\s+)?(?!(?:rs|inr)\b|(?:rs|inr)\.?\s*\d|₹|\d)([A-Za-z0-9@ ._&'-]{2,60}?)(?:\s+(?:on|ref|upi|via|using|from|a\/c|for)\b|\.|,|;|$)/i,
     // "received from NAME", "credited by NAME"
-    /\b(?:received|credited|deposited)\s+(?:from|by)\s+(?:VPA\s+)?(?!(?:rs|inr)\b|₹|\d)([A-Za-z0-9@ ._&'-]{2,60}?)(?:\s+(?:on|ref|upi|via|in|to|into|a\/c)\b|\.|,|;|$)/i,
+    /\b(?:received|credited|deposited)\s+(?:from|by)\s+(?:VPA\s+)?(?!(?:rs|inr)\b|(?:rs|inr)\.?\s*\d|₹|\d)([A-Za-z0-9@ ._&'-]{2,60}?)(?:\s+(?:on|ref|upi|via|in|to|into|a\/c)\b|\.|,|;|$)/i,
     // "... on 02Dec26 by ANIL VERMA." (who sent it, at the end)
-    /\bby\s+(?!(?:rs|inr)\b|₹|\d)([A-Za-z][A-Za-z .&']{1,40}?)(?:\s+(?:on|ref|upi|via)\b|\.|,|;|$)/i,
+    /\bby\s+(?!(?:rs|inr)\b|(?:rs|inr)\.?\s*\d|₹|\d)([A-Za-z][A-Za-z .&']{1,40}?)(?:\s+(?:on|ref|upi|via)\b|\.|,|;|$)/i,
     // Generic "towards NAME" / "Info: NAME"
     /\btowards\s+([A-Za-z0-9 ._&'-]{2,40}?)(?:\.|\s+on|\s+ref|$)/i,
     /\binfo:?\s*([A-Za-z0-9 ._&'/-]{2,40}?)(?:\.|\s+avl|\s+ref|$)/i,

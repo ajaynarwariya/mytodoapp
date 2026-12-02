@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  input: { flex: 1, borderWidth: 1, borderRadius: radius.md, padding: space[3] },
+  input: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: radius.md, padding: space[3] },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[2], minHeight: 56 },
   small: { width: 110, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], textAlign: 'right' },
 });

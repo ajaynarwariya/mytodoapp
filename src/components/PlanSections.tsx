@@ -87,7 +87,7 @@ export function TasksSection() {
           returnKeyType="done"
           placeholder="Add a task for today…"
           placeholderTextColor={c.muted}
-          style={[type.task, styles.input, { flex: 1, color: c.ink, borderColor: c.line, backgroundColor: c.card }]}
+          style={[type.task, styles.input, { flex: 1, minWidth: 0, color: c.ink, borderColor: c.line, backgroundColor: c.card }]}
         />
         <Button label="Add" onPress={addQuick} disabled={!quick.trim()} />
       </View>
@@ -212,7 +212,7 @@ export function HabitsSection() {
           onSubmitEditing={add}
           placeholder="New daily habit, e.g. Read 10 pages"
           placeholderTextColor={c.muted}
-          style={[type.task, styles.input, { flex: 1, color: c.ink, borderColor: c.line, backgroundColor: c.card }]}
+          style={[type.task, styles.input, { flex: 1, minWidth: 0, color: c.ink, borderColor: c.line, backgroundColor: c.card }]}
         />
         <Button label="Add" onPress={add} disabled={!name.trim()} />
       </View>

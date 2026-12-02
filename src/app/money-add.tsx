@@ -129,7 +129,7 @@ export default function MoneyAdd() {
             placeholder="0"
             placeholderTextColor={c.muted}
             autoFocus={!existing}
-            style={[type.display, { flex: 1, color: c.ink, fontSize: 40, lineHeight: 48, padding: 0 }]}
+            style={[type.display, { flex: 1, minWidth: 0, color: c.ink, fontSize: 40, lineHeight: 48, padding: 0 }]}
           />
         </View>
       </Card>

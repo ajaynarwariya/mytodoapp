@@ -412,7 +412,7 @@ export default function Money() {
           onChangeText={setQuery}
           placeholder="Search a name, e.g. Swiggy or Rahul"
           placeholderTextColor={c.muted}
-          style={[type.task, { flex: 1, color: c.ink, paddingVertical: space[2] }]}
+          style={[type.task, { flex: 1, minWidth: 0, color: c.ink, paddingVertical: space[2] }]}
         />
       </View>
       {query.trim() && list.length ? (

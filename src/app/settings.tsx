@@ -220,7 +220,7 @@ export default function SettingsScreen() {
             onChangeText={setQuietLabel}
             placeholder="e.g. Office meeting"
             placeholderTextColor={c.muted}
-            style={[type.task, { flex: 1, color: c.ink, borderColor: c.line, borderWidth: 1, borderRadius: radius.md, padding: space[3] }]}
+            style={[type.task, { flex: 1, minWidth: 0, color: c.ink, borderColor: c.line, borderWidth: 1, borderRadius: radius.md, padding: space[3] }]}
           />
           <Button
             label="Add"

@@ -311,7 +311,7 @@ export function WeightSection() {
             keyboardType="decimal-pad"
             placeholder="Today’s weight, kg"
             placeholderTextColor={c.muted}
-            style={[type.task, styles.input, { flex: 1, color: c.ink, borderColor: c.line }]}
+            style={[type.task, styles.input, { flex: 1, minWidth: 0, color: c.ink, borderColor: c.line }]}
           />
           <Button label="Save" onPress={save} disabled={!kg} />
         </View>
