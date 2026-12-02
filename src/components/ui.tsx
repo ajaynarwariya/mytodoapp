@@ -38,7 +38,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       {!scroll
         ? children
         : Children.toArray(children).map((child, i) => (
-        <Appear key={(child as { key?: string }).key ?? i} delay={Math.min(i, 8) * 45}>
+        <Appear key={(child as { key?: string }).key ?? i} delay={Math.min(i, 8) * 45} style={styles.block}>
           {child}
         </Appear>
           ))}
@@ -263,6 +263,7 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 
 const styles = StyleSheet.create({
   stepValue: { minWidth: 92, paddingHorizontal: space[2], paddingVertical: space[2], borderRadius: radius.md },
+  block: { gap: space[6] },
   screenInner: { paddingHorizontal: space[4], paddingTop: space[6], gap: space[6] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[4] },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -space[3] },
