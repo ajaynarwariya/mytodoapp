@@ -80,7 +80,7 @@ function WaterSection() {
                 <View style={[styles.track, { backgroundColor: c.brandTint }]}>
                   <View style={{ height: h, backgroundColor: hit ? c.brand : c.muted, borderRadius: radius.sm, opacity: hit ? 1 : 0.55 }} />
                 </View>
-                <T v="label" color={isToday ? c.brand : c.muted}>
+                <T v="label" color={isToday ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {isToday ? 'Today' : d.day.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
                 </T>
               </View>

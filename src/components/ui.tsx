@@ -27,7 +27,8 @@ export function T({
   ...rest
 }: TextProps & { v?: Variant; color?: string }) {
   const { c } = useTheme();
-  return <Text {...rest} style={[type[v], { color: color ?? c.ink }, style]} />;
+  // 'simple' stops Android cutting off the last letter of a word with custom fonts (e.g. "Toda" for "Today").
+  return <Text textBreakStrategy="simple" {...rest} style={[type[v], { color: color ?? c.ink }, style]} />;
 }
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {

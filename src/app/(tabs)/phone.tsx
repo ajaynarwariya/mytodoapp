@@ -160,13 +160,13 @@ function WeekChart({ week }: { week: { day: Date; ms: number }[] }) {
         const isToday = i === week.length - 1;
         return (
           <View key={d.day.toISOString()} style={styles.barCol} accessibilityLabel={`${d.day.toLocaleDateString(undefined, { weekday: 'long' })}: ${formatDuration(d.ms)}`}>
-            <T v="caption" color={c.muted}>
+            <T v="caption" color={c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {Math.round(d.ms / 360_000) / 10}h
             </T>
             <View style={[styles.barTrack, { backgroundColor: c.brandTint }]}>
               <View style={{ height: Math.max(4, (d.ms / max) * 120), backgroundColor: isToday ? c.brand : c.muted, opacity: isToday ? 1 : 0.55, borderRadius: radius.sm }} />
             </View>
-            <T v="label" color={isToday ? c.brand : c.muted}>
+            <T v="label" color={isToday ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {isToday ? 'Today' : d.day.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
             </T>
           </View>

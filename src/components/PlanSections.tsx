@@ -434,7 +434,7 @@ export function MoodSection() {
         {week.map((w, i) => (
           <View key={i} style={{ alignItems: 'center', gap: space[1], flex: 1 }}>
             <T v="stat">{w.m ? MOODS[w.m - 1].face : '·'}</T>
-            <T v="label" color={i === 6 ? c.brand : c.muted}>
+            <T v="label" color={i === 6 ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {i === 6 ? 'Today' : w.d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
             </T>
           </View>

@@ -488,7 +488,7 @@ function MonthTrend({ data }: { data: { key: string; spent: number; income: numb
             <View style={[styles.barTrack, { backgroundColor: c.brandTint }]}>
               <View style={{ height: Math.max(3, (d.spent / max) * 100), backgroundColor: last ? c.brand : c.muted, opacity: last ? 1 : 0.55, borderRadius: radius.sm }} />
             </View>
-            <T v="label" color={last ? c.brand : c.muted}>
+            <T v="label" color={last ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {label}
             </T>
           </View>

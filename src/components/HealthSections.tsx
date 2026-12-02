@@ -235,7 +235,7 @@ export function StepsSection() {
               <View style={[styles.track, { backgroundColor: c.brandTint }]}>
                 <View style={{ height: Math.max(4, (w.n / max) * 100), backgroundColor: w.n >= goal ? c.brand : c.muted, opacity: w.n >= goal ? 1 : 0.55, borderRadius: radius.sm }} />
               </View>
-              <T v="label" color={i === 6 ? c.brand : c.muted}>
+              <T v="label" color={i === 6 ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {i === 6 ? 'Today' : w.d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
               </T>
             </View>
