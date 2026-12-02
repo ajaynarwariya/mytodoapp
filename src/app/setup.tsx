@@ -23,22 +23,38 @@ const brandName: Record<Brand, string> = {
   other: 'your phone',
 };
 
-/** Steps that Aysa cannot check by itself, per phone maker. */
+/** Phones where the autostart switches live in Aysa's own app settings → Battery usage. */
+const OPENS_APP_INFO: Brand[] = ['oneplus', 'oppo', 'realme'];
+
+/** What to switch on, shown inside the Autostart step. */
+const autostartHow: Record<Brand, string> = {
+  xiaomi: 'Opens the Autostart list. Find Aysa and turn it ON.',
+  oneplus: 'Opens Aysa’s settings. Tap Battery usage and turn ON “Allow background activity” and “Allow auto launch”.',
+  oppo: 'Opens Aysa’s settings. Tap Battery usage and turn ON “Allow background activity” and “Allow auto launch”.',
+  realme: 'Opens Aysa’s settings. Tap Battery usage and turn ON “Allow background activity” and “Allow auto launch”.',
+  vivo: 'Opens the background app list. Allow Aysa to run in the background.',
+  samsung: '',
+  other: '',
+};
+
+/** Extra steps Aysa cannot check by itself, per phone maker. Menu names can differ a little between versions. */
 const brandSteps: Record<Brand, string[]> = {
   xiaomi: [
-    'Tap "Open autostart settings" below, find Aysa and turn Autostart ON.',
     'Open recent apps, long-press the Aysa card and tap the lock icon.',
+    'If reminders still stop: Settings → Apps → Aysa → Battery saver → No restrictions.',
   ],
   oneplus: [
-    'Tap "Open autostart settings" below. Under Battery usage turn ON "Allow background activity" and "Allow auto launch".',
-    'Open recent apps, tap the menu on the Aysa card and choose Lock.',
+    'Can’t find Battery usage? Go to Settings → Battery → More settings → App battery management → Aysa, and turn ON “Allow background activity”.',
+    'Open recent apps, tap the ⋮ menu on the Aysa card and choose Lock.',
+    'If reminders still stop: Settings → Battery → Battery optimization → ⋮ → Advanced optimization → turn OFF “Deep optimization”.',
+    'OnePlus software updates can switch these back off. Check this screen again after an update.',
   ],
   samsung: [
-    'Settings → Battery → Background usage limits: make sure Aysa is not in "Sleeping apps" or "Deep sleeping apps".',
+    'Settings → Battery → Background usage limits: make sure Aysa is not in “Sleeping apps” or “Deep sleeping apps”.',
   ],
-  oppo: ['Tap "Open autostart settings" below and turn Auto launch ON for Aysa.', 'Lock Aysa in recent apps.'],
-  realme: ['Tap "Open autostart settings" below and turn Auto launch ON for Aysa.', 'Lock Aysa in recent apps.'],
-  vivo: ['Tap "Open autostart settings" below and allow Aysa to run in the background.', 'Lock Aysa in recent apps.'],
+  oppo: ['Open recent apps, tap the ⋮ menu on the Aysa card and choose Lock.'],
+  realme: ['Open recent apps, tap the ⋮ menu on the Aysa card and choose Lock.'],
+  vivo: ['Open recent apps and lock the Aysa card.'],
   other: ['Most phones need nothing more. If reminders stop, check the battery settings for Aysa.'],
 };
 
@@ -113,12 +129,24 @@ export default function Setup() {
         {needsAutostart ? (
           <Step
             done={autostartDone}
-            title="Autostart"
-            hint="Phone can't report this. Tick it when done."
+            title={OPENS_APP_INFO.includes(brand) ? 'Background activity and auto launch' : 'Autostart'}
+            hint={autostartHow[brand]}
+            below
             action={
               <View style={{ gap: space[2] }}>
-                <Button kind="outline" label="Open autostart settings" onPress={() => AysaUsage.openAutostartSettings()} />
-                <Button kind="text" label={autostartDone ? 'Mark as not done' : 'I turned it on'} onPress={() => setAutostartDone(!autostartDone)} />
+                {!autostartDone ? (
+                  <Button
+                    kind="outline"
+                    label={OPENS_APP_INFO.includes(brand) ? 'Open Aysa’s settings' : 'Open autostart settings'}
+                    onPress={() => (OPENS_APP_INFO.includes(brand) ? AysaUsage.openAppInfo() : AysaUsage.openAutostartSettings())}
+                  />
+                ) : null}
+                <Button kind="text" label={autostartDone ? 'Mark as not done' : 'I turned them on'} onPress={() => setAutostartDone(!autostartDone)} />
+                {!autostartDone ? (
+                  <T v="caption" color={c.muted}>
+                    Android doesn’t let apps check this setting, so tap “I turned them on” when you’re done.
+                  </T>
+                ) : null}
               </View>
             }
             last
@@ -140,17 +168,47 @@ export default function Setup() {
   );
 }
 
-function Step({ done, title, hint, action, last }: { done: boolean; title: string; hint: string; action: ReactNode; last?: boolean }) {
+function Step({
+  done,
+  title,
+  hint,
+  action,
+  last,
+  below,
+}: {
+  done: boolean;
+  title: string;
+  hint: string;
+  action: ReactNode;
+  last?: boolean;
+  /** Put the buttons under the text, full width (for steps with longer instructions). */
+  below?: boolean;
+}) {
   const { c } = useTheme();
+  const icon = done ? <CircleCheck color={c.brand} size={24} strokeWidth={1.75} /> : <Circle color={c.muted} size={24} strokeWidth={1.75} />;
+  const text = (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <T v="task">{title}</T>
+      <T v="caption" color={done ? c.brand : c.muted}>
+        {done ? 'Done' : hint}
+      </T>
+    </View>
+  );
+  if (below) {
+    return (
+      <View style={[{ paddingVertical: space[3], gap: space[3] }, !last && { borderBottomWidth: 1, borderBottomColor: c.line }]}>
+        <View style={styles.stepTop}>
+          {icon}
+          {text}
+        </View>
+        <View style={{ paddingLeft: 24 + space[3] }}>{action}</View>
+      </View>
+    );
+  }
   return (
     <View style={[styles.step, !last && { borderBottomWidth: 1, borderBottomColor: c.line }]}>
-      {done ? <CircleCheck color={c.brand} size={24} strokeWidth={1.75} /> : <Circle color={c.muted} size={24} strokeWidth={1.75} />}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T v="task">{title}</T>
-        <T v="caption" color={done ? c.brand : c.muted}>
-          {done ? 'Done' : hint}
-        </T>
-      </View>
+      {icon}
+      {text}
       {done ? null : <View style={{ maxWidth: 190 }}>{action}</View>}
     </View>
   );
@@ -160,4 +218,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   step: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
+  stepTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
 });
