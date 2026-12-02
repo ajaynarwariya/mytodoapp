@@ -12,6 +12,19 @@
   <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
   <application>
+    <!-- If Aysa crashes, show the error on screen so it can be shared and fixed. -->
+    <provider
+      android:name="expo.modules.aysausage.AysaCrashCatcher"
+      android:authorities="${applicationId}.aysacrash"
+      android:exported="false"
+      android:initOrder="1000" />
+    <activity
+      android:name="expo.modules.aysausage.AysaCrashActivity"
+      android:exported="false"
+      android:process=":crash"
+      android:excludeFromRecents="true"
+      android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
     <!-- Home-screen widget -->
     <receiver
       android:name="expo.modules.aysausage.AysaWidgetProvider"

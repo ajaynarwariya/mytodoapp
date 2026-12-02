@@ -2,12 +2,12 @@ import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold } from '@exp
 import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
 import * as Notifications from 'expo-notifications';
 import { useFonts } from 'expo-font';
-import { Stack, router } from 'expo-router';
+import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppLock } from '../components/AppLock';
@@ -96,6 +96,31 @@ export default function RootLayout() {
       </Stack>
       {onboarded ? <AppLock /> : null}
     </SafeAreaProvider>
+  );
+}
+
+/** If a screen fails, show the error with Share and Try again instead of closing the app. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const text = `${error.name}: ${error.message}\n\n${error.stack ?? ''}`;
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: '#F4F7F6' }} contentContainerStyle={{ padding: 16, paddingTop: 56, gap: 12 }}>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: '#0F6B5C' }}>Something went wrong in Aysa</Text>
+      <Text style={{ fontSize: 15, color: '#33403D' }}>Please tap Share and send this error so it can be fixed.</Text>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Pressable accessibilityRole="button" onPress={() => Share.share({ message: text }).catch(() => {})} style={{ backgroundColor: '#0F6B5C', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20 }}>
+          <Text style={{ color: '#fff', fontWeight: '600' }}>Share error</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={retry} style={{ borderColor: '#0F6B5C', borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20 }}>
+          <Text style={{ color: '#0F6B5C', fontWeight: '600' }}>Try again</Text>
+        </Pressable>
+      </View>
+      <Text selectable style={{ fontSize: 12, fontFamily: 'monospace', color: '#1B2422' }}>
+        {text}
+      </Text>
+    </ScrollView>
   );
 }
 
