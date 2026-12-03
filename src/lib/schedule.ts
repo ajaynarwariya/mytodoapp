@@ -149,6 +149,34 @@ export function planWaterReminders(input: WaterPlanInput): PlannedReminder[] {
   return out;
 }
 
+/** Minutes awake between wake-up and bedtime (bedtime after midnight is fine). */
+export function awakeMinutes(wake: ClockTime, sleep: ClockTime): number {
+  const m = (clockToMinutes(sleep) - clockToMinutes(wake) + 24 * 60) % (24 * 60);
+  return m === 0 ? 24 * 60 : m;
+}
+
+/**
+ * The gap between glasses that spreads the goal evenly over the day: first glass 30 min after
+ * waking, last one 30 min before bed. Rounded down to 5 minutes, never under 15.
+ */
+export function autoWaterGap(wake: ClockTime, sleep: ClockTime, goal: number): number {
+  const usable = Math.max(60, awakeMinutes(wake, sleep) - MORNING_DELAY_MIN - BEDTIME_BUFFER_MIN);
+  const gaps = Math.max(1, goal - 1);
+  return Math.max(15, Math.floor(usable / gaps / 5) * 5);
+}
+
+/** The reminder gap in use: the one picked, or the automatic one when set to Auto (0). */
+export function waterGapMin(s: { waterIntervalMin: number; wakeTime: ClockTime; sleepTime: ClockTime; waterGoal: number }): number {
+  return s.waterIntervalMin > 0 ? s.waterIntervalMin : autoWaterGap(s.wakeTime, s.sleepTime, s.waterGoal);
+}
+
+/** "2 h 5 min", "45 min". */
+export function formatGap(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+}
+
 export function formatClock(t: ClockTime, use24h = false): string {
   const { h, m } = parseClock(t);
   if (use24h) return t;

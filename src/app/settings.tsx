@@ -154,7 +154,7 @@ export default function SettingsScreen() {
         />
         <View style={{ gap: space[2], opacity: s.waterReminders ? 1 : 0.5 }}>
           <T v="label" color={c.muted}>
-            REMIND ME AFTER NO WATER FOR
+            GAP BETWEEN GLASSES
           </T>
           <IntervalChips />
         </View>

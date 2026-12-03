@@ -4,7 +4,7 @@ import { AysaAlarm, alarmAvailable } from '../../modules/aysa-usage/alarm';
 import { Platform } from 'react-native';
 
 import { afterQuiet, inQuietHours } from './insights';
-import { planWaterReminders } from './schedule';
+import { planWaterReminders, waterGapMin } from './schedule';
 import { useLife } from '../store/useLife';
 import { glassesToday, lastGlass } from './water';
 import type { Settings } from '../store/useAysa';
@@ -93,7 +93,7 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
     now,
     wake: settings.wakeTime,
     sleep: settings.sleepTime,
-    intervalMin: settings.waterIntervalMin,
+    intervalMin: waterGapMin(settings),
     goal: settings.waterGoal,
     countToday: count,
     lastDrink: lastGlass(water),

@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  autoWaterGap,
+  awakeMinutes,
   aysaDayKey,
+  formatGap,
   awakeWindowFor,
   formatClock,
   isAwake,
@@ -81,4 +84,30 @@ test('asleep at night: plan starts at next wake-up', () => {
 test('formatClock 12h', () => {
   assert.equal(formatClock('00:15'), '12:15 AM');
   assert.equal(formatClock('13:05'), '1:05 PM');
+});
+
+test('auto water gap spreads the goal over the waking day', () => {
+  // 7 AM to 11 PM: 16 h awake, minus 30 min after waking and 30 min before bed = 900 min.
+  assert.equal(awakeMinutes('07:00', '23:00'), 960);
+  assert.equal(autoWaterGap('07:00', '23:00', 8), 125); // 900 / 7 gaps = 128 -> 125
+  // 10 L in 250 ml glasses = 40 glasses: 900 / 39 = 23 -> 20 min.
+  assert.equal(autoWaterGap('07:00', '23:00', 40), 20);
+  // Never closer than 15 minutes.
+  assert.equal(autoWaterGap('07:00', '23:00', 100), 15);
+  // Bedtime after midnight.
+  assert.equal(awakeMinutes('09:00', '01:00'), 960);
+  assert.equal(autoWaterGap('09:00', '01:00', 8), 125);
+  assert.equal(formatGap(125), '2 h 5 min');
+  assert.equal(formatGap(20), '20 min');
+  assert.equal(formatGap(120), '2 h');
+});
+
+test('auto gap reminders reach the goal before bedtime', () => {
+  const gap = autoWaterGap('07:00', '23:00', 40);
+  const plan = planWaterReminders({
+    now: d('2026-12-01T06:00:00'), wake: '07:00', sleep: '23:00', intervalMin: gap, goal: 40, countToday: 0, lastDrink: null, windows: 1,
+  });
+  assert.equal(plan.length, 40);
+  assert.equal(hhmm(plan[0].at), '07:30');
+  assert.ok(plan[plan.length - 1].at <= d('2026-12-01T22:30:00'));
 });

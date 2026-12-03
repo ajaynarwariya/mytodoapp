@@ -62,7 +62,7 @@ export const defaultSettings: Settings = {
   waterReminders: true,
   waterAlarm: false,
   medAlarm: false,
-  waterIntervalMin: 90,
+  waterIntervalMin: 0, // 0 = Auto: spread the goal over the waking day
   theme: 'system',
   bedtimeReminder: true,
   eyeRest: true,

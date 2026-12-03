@@ -1,14 +1,28 @@
-import { Card, Chips, Row, Stepper } from './ui';
-import { clockToMinutes, formatClock, minutesToClock } from '../lib/schedule';
+import { Card, Chips, Row, Stepper, T } from './ui';
+import { autoWaterGap, clockToMinutes, formatClock, formatGap, minutesToClock, waterGapMin } from '../lib/schedule';
+import { useTheme } from '../theme/useTheme';
 import { useAysa } from '../store/useAysa';
 import { canPick, pickClock } from '../lib/pickers';
 
 const STEP = 15;
+const MAX_LITRES = 10;
+
+/** Litres a day for a goal in glasses. */
+export const goalLitres = (glasses: number, glassMl: number) => (glasses * glassMl) / 1000;
+/** Glasses needed for `litres` with this glass size. */
+export const glassesFor = (litres: number, glassMl: number) => Math.max(1, Math.round((litres * 1000) / glassMl));
+const fmtL = (l: number) => `${Number(l.toFixed(2))} L`;
 
 /** Wake-up time, bedtime and water goal. Shared by Welcome and Settings. */
 export function RoutineFields() {
   const s = useAysa((st) => st.settings);
   const update = useAysa((st) => st.updateSettings);
+  // Goal moves in half litres; it is stored as glasses of the chosen size.
+  const changeLitres = (by: number) => {
+    const now = goalLitres(s.waterGoal, s.glassMl);
+    const next = Math.min(MAX_LITRES, Math.max(0.5, Math.round((now + by) * 2) / 2));
+    update({ waterGoal: glassesFor(next, s.glassMl) });
+  };
   const shift = (key: 'wakeTime' | 'sleepTime', by: number) =>
     update({ [key]: minutesToClock(clockToMinutes(s[key]) + by) });
 
@@ -41,13 +55,15 @@ export function RoutineFields() {
       />
       <Row
         title="Water goal"
-        hint={`${((s.waterGoal * s.glassMl) / 1000).toFixed(1)} L a day`}
+        hint={`${s.waterGoal} glasses of ${s.glassMl} ml · a glass every ${formatGap(waterGapMin(s))}${
+          goalLitres(s.waterGoal, s.glassMl) > 5 ? '. That’s a lot of water; check with a doctor first.' : ''
+        }`}
         right={
           <Stepper
-            label="water goal"
-            value={`${s.waterGoal} glasses`}
-            onMinus={() => update({ waterGoal: Math.max(1, s.waterGoal - 1) })}
-            onPlus={() => update({ waterGoal: Math.min(20, s.waterGoal + 1) })}
+            label="water goal in litres"
+            value={fmtL(goalLitres(s.waterGoal, s.glassMl))}
+            onMinus={() => changeLitres(-0.5)}
+            onPlus={() => changeLitres(0.5)}
           />
         }
         last
@@ -63,7 +79,8 @@ export function GlassSizeChips() {
     <Chips
       options={[150, 200, 250, 300, 500].map((v) => ({ label: `${v} ml`, value: v }))}
       value={s.glassMl}
-      onChange={(glassMl) => update({ glassMl })}
+      // A different glass keeps the same litres: 2 L is 8 glasses of 250 ml or 4 of 500 ml.
+      onChange={(glassMl) => update({ glassMl, waterGoal: glassesFor(goalLitres(s.waterGoal, s.glassMl), glassMl) })}
     />
   );
 }
@@ -71,17 +88,27 @@ export function GlassSizeChips() {
 export function IntervalChips() {
   const s = useAysa((st) => st.settings);
   const update = useAysa((st) => st.updateSettings);
+  const { c } = useTheme();
+  const auto = autoWaterGap(s.wakeTime, s.sleepTime, s.waterGoal);
   return (
-    <Chips
-      options={[
-        { label: '45 min', value: 45 },
-        { label: '1 hour', value: 60 },
-        { label: '1½ hours', value: 90 },
-        { label: '2 hours', value: 120 },
-        { label: '3 hours', value: 180 },
-      ]}
-      value={s.waterIntervalMin}
-      onChange={(waterIntervalMin) => update({ waterIntervalMin })}
-    />
+    <>
+      <Chips
+        options={[
+          { label: 'Auto', value: 0 },
+          { label: '45 min', value: 45 },
+          { label: '1 hour', value: 60 },
+          { label: '1½ hours', value: 90 },
+          { label: '2 hours', value: 120 },
+          { label: '3 hours', value: 180 },
+        ]}
+        value={s.waterIntervalMin}
+        onChange={(waterIntervalMin) => update({ waterIntervalMin })}
+      />
+      <T v="caption" color={c.muted}>
+        {s.waterIntervalMin === 0
+          ? `Auto: a glass every ${formatGap(auto)}, so ${fmtL(goalLitres(s.waterGoal, s.glassMl))} is spread from ${formatClock(s.wakeTime)} to ${formatClock(s.sleepTime)}.`
+          : `Auto would be every ${formatGap(auto)} for your goal.`}
+      </T>
+    </>
   );
 }
