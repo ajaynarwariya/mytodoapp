@@ -14,7 +14,6 @@ export const MED_CHANNEL = 'medicine';
 export const MEAL_CHANNEL = 'meals';
 export const ACTIVITY_CHANNEL = 'activity';
 export const MED_CATEGORY = 'medicine';
-export const ACTION_TOOK = 'took';
 
 const TAGS = ['aysa-med', 'aysa-med-follow', 'aysa-meal', 'aysa-appt'];
 
@@ -35,9 +34,8 @@ export async function setupHealthChannels() {
     await Notifications.setNotificationChannelAsync(MEAL_CHANNEL, { name: 'Meals', description: 'Breakfast, lunch and dinner reminders', importance: DEFAULT });
     await Notifications.setNotificationChannelAsync(ACTIVITY_CHANNEL, { name: 'Activity', description: 'Stand-up nudges and doctor visits', importance: DEFAULT });
   }
-  await Notifications.setNotificationCategoryAsync(MED_CATEGORY, [
-    { identifier: ACTION_TOOK, buttonTitle: 'Taken ✓', options: { opensAppToForeground: true } },
-  ]);
+  // No buttons on reminders for now: the dose is marked inside the app. Removes the old "Taken" button.
+  await Notifications.deleteNotificationCategoryAsync(MED_CATEGORY).catch(() => false);
 }
 
 /** Re-creates every medicine, meal and appointment reminder from the saved data. */
@@ -72,7 +70,6 @@ export async function rescheduleHealth(now = new Date()) {
         content: {
           title: `Aysa · ${m.name}`,
           body: `Time for ${m.dose}${food}.`,
-          categoryIdentifier: MED_CATEGORY,
           data: { tag: 'aysa-med', medId: m.id, time },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hh, minute: mm, channelId: MED_CHANNEL },
@@ -87,7 +84,6 @@ export async function rescheduleHealth(now = new Date()) {
           content: {
             title: `Aysa · Did you take ${m.name}?`,
             body: `It was due at ${formatClock(time)}. Tap Taken if you did.`,
-            categoryIdentifier: MED_CATEGORY,
             data: { tag: 'aysa-med-follow', medId: m.id, time, day: dayKey(day) },
           },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: MED_CHANNEL },

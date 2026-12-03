@@ -102,12 +102,12 @@ export default function SettingsScreen() {
             </T>
             <Row
               title="Water"
-              hint="“I drank a glass” logs it for you"
+              hint="Open Aysa from the alarm to log your glass"
               right={<Toggle label="Water reminders ring like an alarm" value={s.waterAlarm} onChange={(waterAlarm) => update({ waterAlarm })} />}
             />
             <Row
               title="Medicine"
-              hint="“I took it” marks the dose as taken"
+              hint="Open Aysa from the alarm to mark the dose"
               right={<Toggle label="Medicine reminders ring like an alarm" value={s.medAlarm} onChange={(medAlarm) => update({ medAlarm })} />}
               last
             />

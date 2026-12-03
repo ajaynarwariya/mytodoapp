@@ -13,15 +13,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLock } from '../components/AppLock';
 import { PickerHost } from '../components/PickerHost';
 import { registerBackgroundTask } from '../lib/background';
-import { ACTION_TOOK, setupHealthChannels } from '../lib/healthSync';
+import { setupHealthChannels } from '../lib/healthSync';
 import { setupMoneyChannel } from '../lib/money/sync';
 import { setupFocusChannel } from '../lib/planSync';
 import { setupReportChannel } from '../lib/daily';
 import { setupLimitsChannel } from '../lib/blockSync';
-import { dayKey } from '../lib/schedule';
-import { useHealth } from '../store/useHealth';
 import {
-  ACTION_DRANK,
   configureNotifications,
   setupChannelsAndCategories,
   setupPhase2Channels,
@@ -127,19 +124,14 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-/** "I drank a glass" button on a reminder logs a glass; tapping a reminder opens the Water tab. */
+/** Tapping a reminder opens the right part of the app (e.g. Water), where it is logged. */
 function useNotificationActions(ready: boolean) {
-  const addGlass = useAysa((s) => s.addGlass);
   useEffect(() => {
     if (!ready || Platform.OS === 'web') return;
     const handle = (r: Notifications.NotificationResponse | null) => {
       if (!r) return;
       const tag = r.notification.request.content.data?.tag;
       if (tag === 'aysa-med' || tag === 'aysa-med-follow' || tag === 'aysa-refill') {
-        const d = r.notification.request.content.data as { medId?: string; time?: string; day?: string };
-        if (r.actionIdentifier === ACTION_TOOK && d.medId && d.time) {
-          useHealth.getState().takeDose(d.medId, d.day ?? dayKey(new Date()), d.time, true);
-        }
         Notifications.clearLastNotificationResponse();
         router.navigate({ pathname: '/health', params: { section: 'medicine' } });
         return;
@@ -165,12 +157,11 @@ function useNotificationActions(ready: boolean) {
         return;
       }
       if (tag !== 'aysa-water' && tag !== 'aysa-test') return;
-      if (r.actionIdentifier === ACTION_DRANK) addGlass();
       Notifications.clearLastNotificationResponse();
       router.navigate({ pathname: '/health', params: { section: 'water' } });
     };
     handle(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
-  }, [ready, addGlass]);
+  }, [ready]);
 }

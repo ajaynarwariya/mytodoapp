@@ -15,7 +15,7 @@ export const alarmAvailable = native != null;
 
 export interface AlarmEvent {
   kind: 'water' | 'med';
-  action: 'done' | 'snooze' | 'dismiss';
+  action: 'done' | 'open' | 'snooze' | 'dismiss';
   extra: string;
   at: number;
 }

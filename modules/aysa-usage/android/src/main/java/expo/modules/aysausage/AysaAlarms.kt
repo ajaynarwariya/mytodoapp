@@ -16,12 +16,12 @@ import org.json.JSONObject
 import java.lang.ref.WeakReference
 
 // Alarm-style reminders for water and medicine: exact time (AlarmManager.setAlarmClock),
-// a ringing full-screen alert like an incoming call, and buttons that log the glass or dose.
+// a ringing full-screen alert like an incoming call. Logging the glass or dose happens inside the app.
 object AysaAlarms {
   const val CHANNEL = "aysa_alarm_v1"
   const val NOTIF_ID = 7301
   const val ACTION_FIRE = "expo.modules.aysausage.ALARM_FIRE"
-  const val ACTION_DONE = "expo.modules.aysausage.ALARM_DONE"
+  const val ACTION_OPEN = "expo.modules.aysausage.ALARM_OPEN"
   const val ACTION_SNOOZE = "expo.modules.aysausage.ALARM_SNOOZE"
   const val ACTION_DISMISS = "expo.modules.aysausage.ALARM_DISMISS"
   private const val SNOOZE_MS = 10 * 60_000L
@@ -98,7 +98,20 @@ object AysaAlarms {
     return PendingIntent.getBroadcast(ctx, code, i, FLAGS)
   }
 
-  fun doneLabel(kind: String) = if (kind == "med") "I took it" else "I drank a glass"
+  /** Opens Aysa on the Water or Medicine section (aysa://health?section=...). */
+  fun openAppIntent(ctx: Context, kind: String): Intent {
+    val section = if (kind == "med") "medicine" else "water"
+    return Intent(Intent.ACTION_VIEW, android.net.Uri.parse("aysa://health?section=$section"))
+      .setPackage(ctx.packageName)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+  }
+
+  /** "Open Aysa" on the notification: goes through the alarm screen, which stops the ringing and opens the app. */
+  private fun openAction(ctx: Context, src: Intent): PendingIntent {
+    val i = Intent(ctx, AysaAlarmActivity::class.java).putExtras(src).putExtra("open", true)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return PendingIntent.getActivity(ctx, NOTIF_ID + 1, i, FLAGS)
+  }
 
   /** Shows the ringing alert. On a locked or sleeping phone it opens the full-screen alarm. */
   fun ring(ctx: Context, src: Intent) {
@@ -124,7 +137,7 @@ object AysaAlarms {
       .setOngoing(true)
       .setAutoCancel(false)
       .setTimeoutAfter(90_000)
-      .addAction(0, doneLabel(kind), actionIntent(ctx, ACTION_DONE, src, NOTIF_ID + 1))
+      .addAction(0, "Open Aysa", openAction(ctx, src))
       .addAction(0, "Snooze 10 min", actionIntent(ctx, ACTION_SNOOZE, src, NOTIF_ID + 2))
       .build()
     n.flags = n.flags or Notification.FLAG_INSISTENT // keep ringing until answered
@@ -141,7 +154,7 @@ object AysaAlarms {
     val kind = src.getStringExtra("kind") ?: "water"
     val extra = src.getStringExtra("extra") ?: ""
     when (action) {
-      ACTION_DONE -> record(ctx, kind, "done", extra)
+      ACTION_OPEN -> record(ctx, kind, "open", extra)
       ACTION_SNOOZE -> {
         val id = "snooze:${src.getStringExtra("id") ?: kind}:${System.currentTimeMillis()}"
         schedule(ctx, id, System.currentTimeMillis() + SNOOZE_MS, kind, src.getStringExtra("title") ?: "Aysa", src.getStringExtra("body") ?: "", extra)

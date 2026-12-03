@@ -11,7 +11,7 @@ class AysaAlarmReceiver : BroadcastReceiver() {
         intent.getStringExtra("id")?.let { AysaAlarms.forget(ctx, it) }
         AysaAlarms.ring(ctx, intent)
       }
-      AysaAlarms.ACTION_DONE, AysaAlarms.ACTION_SNOOZE, AysaAlarms.ACTION_DISMISS -> AysaAlarms.handle(ctx, intent.action!!, intent)
+      AysaAlarms.ACTION_SNOOZE, AysaAlarms.ACTION_DISMISS -> AysaAlarms.handle(ctx, intent.action!!, intent)
     }
   }
 }

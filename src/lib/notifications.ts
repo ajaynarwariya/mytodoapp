@@ -11,7 +11,6 @@ import type { Settings } from '../store/useAysa';
 
 export const WATER_CHANNEL = 'water';
 export const WATER_CATEGORY = 'water';
-export const ACTION_DRANK = 'drank';
 
 const WATER_TAG = 'aysa-water';
 
@@ -47,9 +46,8 @@ export async function setupChannelsAndCategories() {
       lightColor: '#0F6B5C',
     });
   }
-  await Notifications.setNotificationCategoryAsync(WATER_CATEGORY, [
-    { identifier: ACTION_DRANK, buttonTitle: 'I drank a glass ✓', options: { opensAppToForeground: true } },
-  ]);
+  // No buttons on reminders for now: the glass is logged inside the app. Removes the old "I drank a glass" button.
+  await Notifications.deleteNotificationCategoryAsync(WATER_CATEGORY).catch(() => false);
 }
 
 export async function getPermission(): Promise<'granted' | 'denied' | 'undetermined'> {
@@ -128,7 +126,6 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
       content: {
         title: r.kind === 'morning' ? 'Aysa · Water' : 'Aysa · Drink water',
         body,
-        categoryIdentifier: WATER_CATEGORY,
         data: { tag: WATER_TAG },
       },
       trigger: {
@@ -147,7 +144,6 @@ export async function sendTestReminder() {
     content: {
       title: 'Aysa · Drink water',
       body: 'This is how your water reminders will look 💧',
-      categoryIdentifier: WATER_CATEGORY,
       data: { tag: 'aysa-test' },
     },
     trigger: {

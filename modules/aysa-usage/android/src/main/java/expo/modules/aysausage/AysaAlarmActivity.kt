@@ -1,6 +1,7 @@
 package expo.modules.aysausage
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -18,7 +19,7 @@ import java.lang.ref.WeakReference
 import java.text.DateFormat
 import java.util.Date
 
-// Full-screen alarm, like an incoming call: big icon, what it is for, and two big buttons.
+// Full-screen alarm, like an incoming call: big icon, what it is for, "Open Aysa" and "Snooze".
 class AysaAlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
 
@@ -58,6 +59,11 @@ class AysaAlarmActivity : Activity() {
       window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     }
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    // "Open Aysa" tapped on the notification: stop ringing and go straight to the app.
+    if (intent.getBooleanExtra("open", false)) {
+      openApp(intent.getStringExtra("kind") ?: "water")
+      return
+    }
     AysaAlarms.screen = WeakReference<Activity>(this)
 
     val kind = intent.getStringExtra("kind") ?: "water"
@@ -88,7 +94,7 @@ class AysaAlarmActivity : Activity() {
       addView(label(title, 28f, ink, true))
       addView(label(body, 17f, muted))
       addView(LinearLayout(context).apply { layoutParams = LinearLayout.LayoutParams(1, dp(32)) })
-      addView(button(AysaAlarms.doneLabel(kind), true) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_DONE, intent); finish() })
+      addView(button("Open Aysa", true) { openApp(kind) })
       addView(button("Snooze 10 min", false) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_SNOOZE, intent); finish() })
       addView(label("", 6f, muted))
       addView(TextView(context).apply {
@@ -103,6 +109,30 @@ class AysaAlarmActivity : Activity() {
     setContentView(root)
     // Stop after 90 seconds, like the notification.
     handler.postDelayed({ if (!isFinishing) finish() }, 90_000)
+  }
+
+  // The alarm screen is single-instance: "Open Aysa" on the notification arrives here while it is showing.
+  override fun onNewIntent(next: Intent) {
+    super.onNewIntent(next)
+    if (next.getBooleanExtra("open", false)) {
+      setIntent(next)
+      openApp(next.getStringExtra("kind") ?: "water")
+    }
+  }
+
+  /** Stops the ringing and opens Aysa on Water or Medicine, where the glass or dose is logged. */
+  private fun openApp(kind: String) {
+    AysaAlarms.handle(this, AysaAlarms.ACTION_OPEN, intent)
+    // On a locked phone, ask for the PIN or fingerprint first; the app opens once unlocked.
+    if (Build.VERSION.SDK_INT >= 26) {
+      getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
+    }
+    try {
+      startActivity(AysaAlarms.openAppIntent(this, kind))
+    } catch (e: Exception) {
+      packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
+    }
+    finish()
   }
 
   override fun onDestroy() {
