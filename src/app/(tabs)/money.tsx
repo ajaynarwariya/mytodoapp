@@ -1,10 +1,11 @@
 import { File, Paths } from 'expo-file-system';
 import { router, useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
 import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
@@ -167,42 +168,43 @@ export default function Money() {
         </Pressable>
       ) : null}
 
-      {accounts.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }} style={{ marginHorizontal: -space[4] }}>
-          <View style={{ width: space[2] }} />
-          {[{ key: 'all', label: 'All accounts' }, ...accounts.map((a) => ({ key: a.key, label: accountLabel(a, names) }))].map((o) => {
-            const on = o.key === accountFilter;
-            return (
-              <Pressable
-                key={o.key}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                onPress={() => setAccountFilter(o.key)}
-                style={[styles.accChip, { borderColor: on ? c.brandTint : c.line, backgroundColor: on ? c.brandTint : 'transparent' }]}
-              >
-                <T v="label" color={on ? c.brand : c.ink} numberOfLines={1}>
-                  {o.label}
-                </T>
-              </Pressable>
-            );
-          })}
-          <View style={{ width: space[2] }} />
-        </ScrollView>
-      ) : null}
-
-      <Chips<Period>
-        options={[
-          { label: 'Today', value: 'day' },
-          { label: 'Week', value: 'week' },
-          { label: 'Month', value: 'month' },
-          { label: 'Year', value: 'year' },
-        ]}
-        value={period}
-        onChange={(p) => {
-          setPeriod(p);
-          setAnchor(new Date());
-        }}
-      />
+      <View style={styles.pickRow}>
+        {accounts.length > 1 ? (
+          <View style={{ flex: 3, minWidth: 0 }}>
+            <Dropdown
+              label="Account"
+              value={accountFilter}
+              icon={<Landmark color={c.brand} size={18} strokeWidth={1.75} />}
+              options={[
+                { value: 'all', label: 'All accounts', hint: balance != null ? `${formatINR(balance)} in total` : undefined },
+                ...accounts.map((a) => ({
+                  value: a.key,
+                  label: accountLabel(a, names),
+                  hint: a.balance != null ? `Balance ${formatINR(a.balance)}` : a.isCard ? 'Card' : undefined,
+                })),
+              ]}
+              onChange={setAccountFilter}
+            />
+          </View>
+        ) : null}
+        <View style={{ flex: 2, minWidth: 0 }}>
+          <Dropdown<Period>
+            label="Show"
+            value={period}
+            icon={<CalendarDays color={c.brand} size={18} strokeWidth={1.75} />}
+            options={[
+              { label: 'Today', value: 'day' },
+              { label: 'Week', value: 'week' },
+              { label: 'Month', value: 'month' },
+              { label: 'Year', value: 'year' },
+            ]}
+            onChange={(p) => {
+              setPeriod(p);
+              setAnchor(new Date());
+            }}
+          />
+        </View>
+      </View>
 
       <View style={styles.month}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${unit}`} hitSlop={10} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} style={styles.arrow}>
@@ -563,7 +565,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', alignItems: 'flex-end', gap: space[3] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   inlineCard: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  accChip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space[4], paddingVertical: space[2], minHeight: 40, justifyContent: 'center' },
+  pickRow: { flexDirection: 'row', gap: space[2] },
   accRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: 48 },
   chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space[1] },
   barCol: { flex: 1, alignItems: 'center', gap: space[1] },
