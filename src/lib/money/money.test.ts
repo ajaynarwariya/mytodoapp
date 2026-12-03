@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { budgetAlerts, findDuplicate, formatINR, guessCategory, summarize, toCsv, type Tx } from './money.ts';
+import { budgetAlerts, dailySpent, findDuplicate, formatINR, guessCategory, summarize, toCsv, type Tx } from './money.ts';
 
 const D = (s: string) => new Date(s).getTime();
 let n = 0;
@@ -77,4 +77,21 @@ test('CSV escapes commas and quotes', () => {
   const csv = toCsv([tx({ merchant: 'Shop, "Best"', note: 'a' })]);
   assert.match(csv, /"Shop, ""Best"""/);
   assert.equal(csv.split('\n').length, 2);
+});
+
+test('dailySpent: one entry per day, same rules as the total (own transfers left out)', () => {
+  const days = dailySpent(
+    [
+      tx({ amount: 200, date: D('2026-12-01T09:00:00') }),
+      tx({ amount: 50, date: D('2026-12-01T20:00:00'), category: 'Food' }),
+      tx({ amount: 900, date: D('2026-12-03T10:00:00'), transfer: true }),
+      tx({ amount: 300, date: D('2026-12-03T11:00:00') }),
+      tx({ amount: 999, date: D('2026-12-04T11:00:00') }), // outside the range
+    ],
+    D('2026-12-01T00:00:00'),
+    D('2026-12-04T00:00:00'),
+  );
+  assert.deepEqual(days.map((d) => d.spent), [250, 0, 300]);
+  assert.deepEqual(days.map((d) => d.count), [2, 0, 1]);
+  assert.equal(days[2].from, D('2026-12-03T00:00:00'));
 });

@@ -233,6 +233,22 @@ export function periodBounds(period: Period, anchor: Date): { from: number; to: 
 }
 
 /** The same kind of period, `by` steps earlier (−) or later (+). */
+/**
+ * Money spent on each day from `from` to `to` (local midnights), counted the same way as the period total
+ * (transfers between your accounts and card bill payments are left out, refunds taken off).
+ */
+export function dailySpent(txs: Tx[], from: number, to: number): { from: number; spent: number; count: number }[] {
+  const inRange = txs.filter((t) => t.date >= from && t.date < to);
+  const out: { from: number; spent: number; count: number }[] = [];
+  for (let d = new Date(from); d.getTime() < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const start = d.getTime();
+    const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    const day = inRange.filter((t) => t.date >= start && t.date < end);
+    out.push({ from: start, spent: summarizeRange(day, start, end).spent, count: day.filter((t) => txKind(t) === 'expense').length });
+  }
+  return out;
+}
+
 export function shiftPeriod(period: Period, anchor: Date, by: number): Date {
   const d = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
   if (period === 'day') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + by);

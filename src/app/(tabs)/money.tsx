@@ -7,6 +7,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
+import { DayByDay } from '../../components/DayByDay';
 import { RichChart } from '../../components/RichChart';
 import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
@@ -19,6 +20,7 @@ import {
   monthBounds,
   monthKey,
   monthlyTotals,
+  dailySpent,
   periodBounds,
   shiftPeriod,
   summarizeRange,
@@ -50,6 +52,9 @@ export default function Money() {
   const [smsOk, setSmsOk] = useState(AysaSms.hasPermission());
   // How many transactions to show; starts again at PAGE whenever the period, account or search changes.
   const [paging, setPaging] = useState({ key: '', n: PAGE });
+  // A day picked in the Day by day calendar; forgotten when the period or account changes.
+  const [dayPick, setDayPick] = useState({ key: '', from: 0 });
+  const [now] = useState(() => Date.now());
   const [section, setSection] = useState<'spending' | 'bills' | 'goals' | 'lend'>('spending');
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const names = useMoney((s) => s.accountNames);
@@ -75,6 +80,11 @@ export default function Money() {
   );
 
   const { from, to } = periodBounds(period, anchor);
+  const periodKey = `${period}|${from}|${accountFilter}`;
+  const pickedDay = dayPick.key === periodKey && dayPick.from ? dayPick.from : null;
+  const listFrom = pickedDay ?? from;
+  const listTo = pickedDay ? new Date(new Date(pickedDay).setDate(new Date(pickedDay).getDate() + 1)).getTime() : to;
+  const perDay = useMemo(() => (period === 'week' || period === 'month' ? dailySpent(base, from, to) : []), [base, from, to, period]);
   const s = useMemo(() => summarizeRange(base, from, to), [base, from, to]);
   const month = monthKey(anchor);
   const { days } = monthBounds(month);
@@ -97,12 +107,12 @@ export default function Money() {
     const q = query.trim().toLowerCase();
     return base.filter(
       (t) =>
-        t.date >= from &&
-        t.date < to &&
+        t.date >= listFrom &&
+        t.date < listTo &&
         (!q || `${t.merchant ?? ''} ${t.vpa ?? ''} ${t.note} ${t.category}`.toLowerCase().includes(q)),
     );
-  }, [base, from, to, query]);
-  const listKey = `${period}|${from}|${accountFilter}|${query.trim()}`;
+  }, [base, listFrom, listTo, query]);
+  const listKey = `${periodKey}|${listFrom}|${query.trim()}`;
   const limit = paging.key === listKey ? paging.n : PAGE;
   const shown = list.slice(0, limit);
   const more = list.length - shown.length;
@@ -205,7 +215,7 @@ export default function Money() {
             value={period}
             icon={<CalendarDays color={c.brand} size={18} strokeWidth={1.75} />}
             options={[
-              { label: 'Today', value: 'day' },
+              { label: 'Day', value: 'day' },
               { label: 'Week', value: 'week' },
               { label: 'Month', value: 'month' },
               { label: 'Year', value: 'year' },
@@ -302,6 +312,20 @@ export default function Money() {
           <Button kind="text" label={budgets.monthly > 0 ? 'Edit budgets' : 'Set a monthly budget'} onPress={() => router.push('/budget')} />
         </View>
       </Card>
+
+      {perDay.length ? (
+        <>
+          <SectionTitle>Day by day</SectionTitle>
+          <DayByDay
+            days={perDay}
+            selected={pickedDay}
+            onSelect={(d) => setDayPick({ key: periodKey, from: d ?? 0 })}
+            dailyBudget={budgets.monthly > 0 ? budgets.monthly / days : undefined}
+            unit={period === 'week' ? 'week' : 'month'}
+            now={now}
+          />
+        </>
+      ) : null}
 
       {trend.some((m) => m.value > 0) ? (
         <>
@@ -431,7 +455,19 @@ export default function Money() {
         </>
       ) : null}
 
-      <SectionTitle>Transactions</SectionTitle>
+      <SectionTitle
+        right={
+          pickedDay ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Show the whole ${unit}`} hitSlop={8} onPress={() => setDayPick({ key: '', from: 0 })}>
+              <T v="label" color={c.brand}>
+                Whole {unit} ✕
+              </T>
+            </Pressable>
+          ) : undefined
+        }
+      >
+        {pickedDay ? `Transactions · ${new Date(pickedDay).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : 'Transactions'}
+      </SectionTitle>
       <View style={[styles.search, { borderColor: c.line, backgroundColor: c.card }]}>
         <Search color={c.muted} size={18} strokeWidth={1.75} />
         <TextInput
@@ -455,7 +491,9 @@ export default function Money() {
               Nothing matches your search.
             </T>
           ) : (
-            <EmptyState text={`No payments this ${unit} yet. Tap Add, or I’ll pick them up from your bank SMS.`} />
+            <EmptyState
+              text={pickedDay ? 'No payments on this day.' : `No payments this ${unit} yet. Tap Add, or I’ll pick them up from your bank SMS.`}
+            />
           )
         ) : (
           shown.map((t, i) => (
@@ -486,7 +524,7 @@ export default function Money() {
             ) : null}
           </View>
         </>
-      ) : !query.trim() ? (
+      ) : !query.trim() && !pickedDay ? (
         <Button kind="outline" label={`See the ${unit} before`} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} />
       ) : null}
       {list.length && Platform.OS !== 'web' ? <Button kind="text" label={`Export this ${unit} to Excel (CSV)`} onPress={exportCsv} /> : null}
