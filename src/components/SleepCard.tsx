@@ -1,6 +1,7 @@
-import { Moon } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ChevronRight, Moon } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Stepper, T } from './ui';
 import { formatDuration } from '../lib/phone';
@@ -48,6 +49,18 @@ export function SleepCard({ usageAccess }: { usageAccess: boolean }) {
       <T v="title" style={{ flex: 1 }}>
         Last night
       </T>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sleep history: weeks and months"
+        hitSlop={8}
+        onPress={() => router.push('/sleep')}
+        style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <T v="label" color={c.brand}>
+          History
+        </T>
+        <ChevronRight color={c.brand} size={18} strokeWidth={2} />
+      </Pressable>
     </View>
   );
 
@@ -141,6 +154,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   buttons: { flexDirection: 'row', gap: space[3] },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40 },
 });
 
 /**

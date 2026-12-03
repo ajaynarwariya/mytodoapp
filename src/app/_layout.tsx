@@ -87,6 +87,7 @@ export default function RootLayout() {
           <Stack.Screen name="breathe" options={{ presentation: 'modal' }} />
           <Stack.Screen name="report" />
           <Stack.Screen name="calendar" />
+          <Stack.Screen name="sleep" />
           <Stack.Screen name="accounts" />
           <Stack.Screen name="backup" options={{ presentation: 'modal' }} />
         </Stack.Protected>

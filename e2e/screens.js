@@ -14,7 +14,8 @@ const SECTIONS = [
 ];
 // Screen widths to check: a small phone and a common one. Override with WIDTHS=360,412.
 const WIDTHS = (process.env.WIDTHS || '400').split(',').map(Number);
-const ROUTES = ['/', '/health', '/plan', '/phone', '/money', '/settings', '/setup', '/report', '/calendar', '/backup', '/accounts', '/budget', '/money-add', '/task-edit', '/plan-edit', '/health-edit', '/breathe'];
+const ROUTES = [
+  '/sleep','/', '/health', '/plan', '/phone', '/money', '/settings', '/setup', '/report', '/calendar', '/backup', '/accounts', '/budget', '/money-add', '/task-edit', '/plan-edit', '/health-edit', '/breathe'];
 const D = (s) => new Date(s).getTime();
 const tx = (i, o) => ({ id: 't' + i, amount: 100, type: 'debit', category: 'Other', method: 'upi', merchant: null, note: '', source: 'sms', reviewed: false, smsId: 's' + i, date: D('2026-12-02T12:00:00'), ...o });
 const money = { txs: [
@@ -40,7 +41,18 @@ const plan = {
   ],
   habits: [{ id: 'h1', name: 'Read 10 pages', createdAt: NOW, done: ['2026-12-01', '2026-11-30'] }, { id: 'h2', name: 'Morning walk', createdAt: NOW, done: [] }],
 };
-const aysa = { onboarded: true, settings: { name: 'Ajay', wakeTime: '07:00', sleepTime: '23:00', waterGoal: 8, glassMl: 250, waterInterval: 90, waterReminders: true, bedtimeReminder: true, eyeRest: true, eyeRestMin: 30, theme: 'system', appLock: false }, water };
+// About 75 nights of sleep (a few missing), bedtimes around 23:00-00:40.
+const sleep = {};
+for (let i = 0; i < 75; i++) {
+  if (i % 9 === 4) continue;
+  const morning = new Date(NOW - i * 86400000);
+  morning.setHours(0, 0, 0, 0);
+  const key = `${morning.getFullYear()}-${String(morning.getMonth() + 1).padStart(2, '0')}-${String(morning.getDate()).padStart(2, '0')}`;
+  const bed = morning.getTime() - 60 * 60000 + ((i * 37) % 100) * 60000;
+  const wake = morning.getTime() + (6 * 60 + ((i * 53) % 110)) * 60000;
+  sleep[key] = { start: bed, end: wake, confirmed: i % 3 !== 0, source: 'guess' };
+}
+const aysa = { onboarded: true, sleep, settings: { name: 'Ajay', wakeTime: '07:00', sleepTime: '23:00', waterGoal: 8, glassMl: 250, waterInterval: 90, waterReminders: true, bedtimeReminder: true, eyeRest: true, eyeRestMin: 30, theme: 'system', appLock: false }, water };
 
 function overlaps() {
   // The "collapsed UI" bug: text covered by other text, or by a card/box drawn after it.

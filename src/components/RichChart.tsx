@@ -34,6 +34,8 @@ export function RichChart({
   ranges = step === 'day' ? [7, 30] : [6, 12],
   short = (n) => String(Math.round(n)),
   long = (n) => Math.round(n).toLocaleString('en-IN'),
+  recordedOnly = false,
+  perLabel,
 }: {
   data: ChartDay[];
   /** Word after a number, e.g. "glasses". Empty when `long` already says it (₹, h). */
@@ -49,6 +51,10 @@ export function RichChart({
   short?: (n: number) => string;
   /** Full number for the summary. */
   long?: (n: number) => string;
+  /** Leave out empty days (nothing recorded, e.g. a night without sleep data) from averages and goal counts. */
+  recordedOnly?: boolean;
+  /** Label for the average, e.g. "Per night". */
+  perLabel?: string;
 }) {
   const { c } = useTheme();
   const [range, setRange] = useState(ranges[0]);
@@ -59,12 +65,15 @@ export function RichChart({
   const days = data.slice(-range);
   if (!days.length) return null;
   const before = data.slice(-range * 2, -range);
+  const counted = recordedOnly ? days.filter((d) => d.value > 0) : days;
   const total = days.reduce((n, d) => n + d.value, 0);
-  const avg = total / days.length;
+  const avg = counted.length ? counted.reduce((n, d) => n + d.value, 0) / counted.length : 0;
   const high = days.reduce((b, d) => (d.value > b.value ? d : b), days[0]);
   const good = (v: number) => (goal == null ? true : lowerIsBetter ? v <= goal : v >= goal);
-  const met = goal == null ? 0 : days.filter((d) => good(d.value)).length;
-  const prevAvg = before.length === range ? before.reduce((n, d) => n + d.value, 0) / range : null;
+  const met = goal == null ? 0 : counted.filter((d) => good(d.value)).length;
+  const prevCounted = recordedOnly ? before.filter((d) => d.value > 0) : before;
+  const prevAvg =
+    before.length === range && prevCounted.length ? prevCounted.reduce((n, d) => n + d.value, 0) / prevCounted.length : null;
   const change = prevAvg && prevAvg > 0 ? Math.round(((avg - prevAvg) / prevAvg) * 100) : null;
   const max = Math.max((goal ?? 0) * 1.15, ...days.map((d) => d.value), 1);
 
@@ -125,10 +134,10 @@ export function RichChart({
       ) : null}
 
       <View style={styles.stats}>
-        {stat(step === 'day' ? 'Per day' : 'Average', long(avg), unit || undefined)}
+        {stat(perLabel ?? (step === 'day' ? 'Per day' : 'Average'), long(avg), unit || undefined)}
         {stat(lowerIsBetter ? 'Highest' : 'Best', long(high.value), high.value > 0 ? name(high, days.indexOf(high)) : '—')}
         {goal != null
-          ? stat(lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal met', `${met} of ${days.length}`, word)
+          ? stat(lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal met', `${met} of ${counted.length}`, recordedOnly ? 'recorded' : word)
           : stat('Total', long(total), `${range} ${word}`)}
       </View>
 
