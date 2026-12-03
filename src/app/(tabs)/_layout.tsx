@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { HeartPulse, House, ListChecks, Smartphone, Wallet } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { T } from '../../components/ui';
 import { fonts } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
@@ -17,11 +18,16 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.card,
           borderTopColor: c.line,
-          height: 64 + insets.bottom,
+          height: 70 + insets.bottom,
           paddingTop: 6,
           paddingBottom: insets.bottom + 8,
         },
-        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 16 },
+        // Drawn with T so Android doesn't drop the last letter ("Toda" for "Today").
+        tabBarLabel: ({ color, children }) => (
+          <T numberOfLines={1} color={String(color)} style={{ fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 16, letterSpacing: 0 }}>
+            {children}
+          </T>
+        ),
         sceneStyle: { backgroundColor: c.surface },
       }}
     >

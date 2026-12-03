@@ -24,7 +24,8 @@ type Variant = keyof typeof type;
 const NBSP = '\u00A0';
 function padEnd(children: ReactNode): ReactNode {
   if (typeof children === 'string' || typeof children === 'number') return `${children}${NBSP}`;
-  if (Array.isArray(children) && children.every((x) => typeof x === 'string' || typeof x === 'number')) return [...children, NBSP];
+  // Mixed text ("{n} to do", a word then a value): pad when it ends in text.
+  if (Array.isArray(children) && ['string', 'number'].includes(typeof children[children.length - 1])) return [...children, NBSP];
   return children;
 }
 
