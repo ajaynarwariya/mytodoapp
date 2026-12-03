@@ -1,5 +1,5 @@
-import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold } from '@expo-google-fonts/manrope';
-import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
+import { BricolageGrotesque_600SemiBold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import * as Notifications from 'expo-notifications';
 import { useFonts } from 'expo-font';
 import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
@@ -33,11 +33,11 @@ configureNotifications();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Outfit_600SemiBold,
-    Outfit_700Bold,
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_800ExtraBold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_700Bold,
   });
   const hydrated = useHydrated();
   const onboarded = useAysa((s) => s.onboarded);

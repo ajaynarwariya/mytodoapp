@@ -60,19 +60,20 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32 } as const;
 export const radius = { sm: 6, md: 12, lg: 20, pill: 999 } as const;
 
 export const fonts = {
-  display: 'Outfit_700Bold',
-  displaySemi: 'Outfit_600SemiBold',
-  body: 'Manrope_400Regular',
-  bodyMedium: 'Manrope_500Medium',
-  bodySemi: 'Manrope_600SemiBold',
+  // Headings: Bricolage Grotesque, a characterful grotesque. Text: Plus Jakarta Sans, clean and easy to read.
+  display: 'BricolageGrotesque_800ExtraBold',
+  displaySemi: 'BricolageGrotesque_600SemiBold',
+  body: 'PlusJakartaSans_400Regular',
+  bodyMedium: 'PlusJakartaSans_500Medium',
+  bodySemi: 'PlusJakartaSans_700Bold',
 } as const;
 
 export const type = {
-  display: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38 },
-  title: { fontFamily: fonts.displaySemi, fontSize: 20, lineHeight: 26 },
+  display: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
+  title: { fontFamily: fonts.displaySemi, fontSize: 21, lineHeight: 27, letterSpacing: -0.2 },
   stat: { fontFamily: fonts.displaySemi, fontSize: 24, lineHeight: 28 },
   task: { fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 22 },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
-  label: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, letterSpacing: 0.3 },
+  label: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, letterSpacing: 0.2 },
   caption: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16 },
 } as const;

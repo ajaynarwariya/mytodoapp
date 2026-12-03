@@ -28,7 +28,7 @@ export function UsageAccessCard({ native, why }: { native: boolean; why: string 
       </View>
       <T v="body" color={c.muted}>
         {why} Android keeps this behind a special setting. On the next screen, find Aysa and turn on{' '}
-        <T v="body" style={{ fontFamily: 'Manrope_600SemiBold' }}>
+        <T v="body" style={{ fontFamily: 'PlusJakartaSans_700Bold' }}>
           Permit usage access
         </T>
         . Your data stays on this phone.

@@ -63,7 +63,7 @@ export function LimitsSection({ apps, serviceOn, onRefresh }: { apps: AppUsage[]
           <T v="title">One more step for Strict apps</T>
           <T v="body" color={c.muted}>
             To pause Strict apps, Android needs you to switch Aysa on under Accessibility. Open it, tap{' '}
-            <T v="body" style={{ fontFamily: 'Manrope_600SemiBold' }}>
+            <T v="body" style={{ fontFamily: 'PlusJakartaSans_700Bold' }}>
               Downloaded apps → Aysa app limits
             </T>{' '}
             and turn it on. Aysa only sees which app is open, never what is on screen.
