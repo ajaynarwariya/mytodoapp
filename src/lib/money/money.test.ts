@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { budgetAlerts, dailySpent, findDuplicate, formatINR, guessCategory, summarize, toCsv, type Tx } from './money.ts';
+import { budgetAlerts, dailySpent, groupByDay, findDuplicate, formatINR, guessCategory, summarize, toCsv, type Tx } from './money.ts';
 
 const D = (s: string) => new Date(s).getTime();
 let n = 0;
@@ -94,4 +94,13 @@ test('dailySpent: one entry per day, same rules as the total (own transfers left
   assert.deepEqual(days.map((d) => d.spent), [250, 0, 300]);
   assert.deepEqual(days.map((d) => d.count), [2, 0, 1]);
   assert.equal(days[2].from, D('2026-12-03T00:00:00'));
+});
+
+test('groupByDay: consecutive transactions on the same day go together', () => {
+  const g = groupByDay([
+    { date: D('2026-12-03T20:00:00') },
+    { date: D('2026-12-03T08:00:00') },
+    { date: D('2026-12-01T12:00:00') },
+  ]);
+  assert.deepEqual(g.map((x) => [x.from, x.txs.length]), [[D('2026-12-03T00:00:00'), 2], [D('2026-12-01T00:00:00'), 1]]);
 });

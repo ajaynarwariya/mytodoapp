@@ -1,13 +1,13 @@
 import { File, Paths } from 'expo-file-system';
 import { router, useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { ArrowLeftRight, CalendarDays, ChevronLeft, HandCoins, ReceiptText, Target, Wallet, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, HandCoins, ReceiptText, Target, Wallet, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
-import { DayByDay } from '../../components/DayByDay';
+import { PeriodNav, periodLabel as labelOfPeriod } from '../../components/PeriodNav';
 import { RichChart } from '../../components/RichChart';
 import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
@@ -21,6 +21,7 @@ import {
   monthKey,
   monthlyTotals,
   dailySpent,
+  groupByDay,
   periodBounds,
   shiftPeriod,
   summarizeRange,
@@ -54,7 +55,6 @@ export default function Money() {
   const [paging, setPaging] = useState({ key: '', n: PAGE });
   // A day picked in the Day by day calendar; forgotten when the period or account changes.
   const [dayPick, setDayPick] = useState({ key: '', from: 0 });
-  const [now] = useState(() => Date.now());
   const [section, setSection] = useState<'spending' | 'bills' | 'goals' | 'lend'>('spending');
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const names = useMoney((s) => s.accountNames);
@@ -133,7 +133,7 @@ export default function Money() {
     await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'Export expenses' });
   };
 
-  const periodLabel = labelFor(period, from, to);
+  const periodLabel = labelOfPeriod(period, from, to);
   const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[period];
 
   return (
@@ -229,23 +229,27 @@ export default function Money() {
       </View>
 
       <View style={styles.month}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${unit}`} hitSlop={10} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} style={styles.arrow}>
-          <ChevronLeft color={c.ink} size={22} strokeWidth={1.75} />
-        </Pressable>
-        <T v="task" style={{ flex: 1, textAlign: 'center' }}>
-          {periodLabel}
-        </T>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Next ${unit}`}
-          hitSlop={10}
-          disabled={isCurrent}
-          onPress={() => setAnchor(shiftPeriod(period, anchor, 1))}
-          style={[styles.arrow, isCurrent && { opacity: 0.3 }]}
-        >
-          <ChevronRight color={c.ink} size={22} strokeWidth={1.75} />
-        </Pressable>
+        <PeriodNav period={period} anchor={anchor} onChange={setAnchor} />
       </View>
+      {perDay.length ? (
+        <Dropdown<string>
+          label="Day"
+          value={String(pickedDay ?? 0)}
+          icon={<CalendarDays color={c.brand} size={18} strokeWidth={1.75} />}
+          options={[
+            { value: '0', label: `All days of the ${unit}`, hint: `${formatINR(s.spent)} spent` },
+            ...perDay
+              .filter((d) => !isNowBefore(d.from))
+              .reverse()
+              .map((d) => ({
+                value: String(d.from),
+                label: labelOfPeriod('day', d.from, d.from + 86_400_000),
+                hint: d.spent ? `${formatINR(d.spent)} spent · ${d.count} ${d.count === 1 ? 'payment' : 'payments'}` : 'Nothing spent',
+              })),
+          ]}
+          onChange={(d) => setDayPick({ key: periodKey, from: Number(d) })}
+        />
+      ) : null}
 
       <Card style={{ gap: space[3] }}>
         <View style={styles.stats}>
@@ -312,20 +316,6 @@ export default function Money() {
           <Button kind="text" label={budgets.monthly > 0 ? 'Edit budgets' : 'Set a monthly budget'} onPress={() => router.push('/budget')} />
         </View>
       </Card>
-
-      {perDay.length ? (
-        <>
-          <SectionTitle>Day by day</SectionTitle>
-          <DayByDay
-            days={perDay}
-            selected={pickedDay}
-            onSelect={(d) => setDayPick({ key: periodKey, from: d ?? 0 })}
-            dailyBudget={budgets.monthly > 0 ? budgets.monthly / days : undefined}
-            unit={period === 'week' ? 'week' : 'month'}
-            now={now}
-          />
-        </>
-      ) : null}
 
       {trend.some((m) => m.value > 0) ? (
         <>
@@ -496,16 +486,36 @@ export default function Money() {
             />
           )
         ) : (
-          shown.map((t, i) => (
-            <TxRow
-              key={t.id}
-              t={t}
-              account={labelOf(t.id)}
-              onAccount={() => keys.get(t.id) && setAccountFilter(keys.get(t.id)!)}
-              last={i === shown.length - 1}
-              onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })}
-            />
-          ))
+          groupByDay(shown).map((g, gi, groups) => {
+            const end = new Date(new Date(g.from).setDate(new Date(g.from).getDate() + 1)).getTime();
+            const day = summarizeRange(list, g.from, end);
+            return (
+              <View key={g.from}>
+                {period !== 'day' && !pickedDay ? (
+                  <View style={[styles.dayHead, { backgroundColor: c.surface, borderColor: c.line }, gi > 0 && { borderTopWidth: 1 }]}>
+                    <T v="label" color={c.ink} style={{ flex: 1 }}>
+                      {labelOfPeriod('day', g.from, end)}
+                    </T>
+                    <T v="label" color={c.muted}>
+                      {day.spent ? `${formatINR(day.spent)} spent` : ''}
+                      {day.spent && day.income ? ' · ' : ''}
+                      {day.income ? `+${formatINR(day.income)}` : ''}
+                    </T>
+                  </View>
+                ) : null}
+                {g.txs.map((t, i) => (
+                  <TxRow
+                    key={t.id}
+                    t={t}
+                    account={labelOf(t.id)}
+                    onAccount={() => keys.get(t.id) && setAccountFilter(keys.get(t.id)!)}
+                    last={i === g.txs.length - 1 && gi === groups.length - 1}
+                    onPress={() => router.push({ pathname: '/money-add', params: { id: t.id } })}
+                  />
+                ))}
+              </View>
+            );
+          })
         )}
       </Card>
       {more > 0 ? (
@@ -537,22 +547,6 @@ export default function Money() {
 /** True while the period has not ended yet. */
 function isNowBefore(end: number) {
   return Date.now() < end;
-}
-
-function labelFor(period: Period, from: number, to: number): string {
-  const f = new Date(from);
-  if (period === 'day') {
-    const today = periodBounds('day', new Date()).from;
-    if (from === today) return 'Today';
-    if (from === shiftPeriod('day', new Date(), -1).getTime()) return 'Yesterday';
-    return f.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  }
-  if (period === 'week') {
-    const l = new Date(to - 1);
-    return `${f.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${l.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
-  }
-  if (period === 'month') return f.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  return String(f.getFullYear());
 }
 
 function ReviewItem({ t, onPick, onTransfer }: { t: Tx; onPick: (category: string) => void; onTransfer: () => void }) {
@@ -596,6 +590,7 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   inlineCard: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   pickRow: { flexDirection: 'row', gap: space[2] },
+  dayHead: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginHorizontal: -space[4], paddingHorizontal: space[4], paddingVertical: space[2] },
   accRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: 48 },
   chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space[1] },
   barCol: { flex: 1, alignItems: 'center', gap: space[1] },

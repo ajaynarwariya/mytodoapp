@@ -249,6 +249,19 @@ export function dailySpent(txs: Tx[], from: number, to: number): { from: number;
   return out;
 }
 
+/** Transactions split into days (local midnight), keeping their order. */
+export function groupByDay<T extends { date: number }>(txs: T[]): { from: number; txs: T[] }[] {
+  const out: { from: number; txs: T[] }[] = [];
+  for (const t of txs) {
+    const d = new Date(t.date);
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const last = out[out.length - 1];
+    if (last && last.from === from) last.txs.push(t);
+    else out.push({ from, txs: [t] });
+  }
+  return out;
+}
+
 export function shiftPeriod(period: Period, anchor: Date, by: number): Date {
   const d = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
   if (period === 'day') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + by);

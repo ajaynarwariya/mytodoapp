@@ -66,7 +66,28 @@ export interface DayUsage {
   events: ScreenEvent[];
 }
 
-/** App usage and screen events for one calendar day (0 = today, -1 = yesterday). */
+/** App usage and screen events between `from` and `to` (a range still running stops at now). */
+export function useRangeUsage(from: number, to: number, enabled: boolean) {
+  const [data, setData] = useState<DayUsage | null>(null);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(() => {
+    if (!enabled) return;
+    const end = Math.min(to, Date.now());
+    if (end <= from) {
+      setData({ apps: [], events: [], totalMs: 0 });
+      return;
+    }
+    setLoading(true);
+    Promise.all([AysaUsage.getAppUsage(from, end), AysaUsage.getScreenEvents(from, end)])
+      .then(([apps, events]) => setData({ apps, events, totalMs: apps.reduce((n, a) => n + a.totalMs, 0) }))
+      .catch(() => setData({ apps: [], events: [], totalMs: 0 }))
+      .finally(() => setLoading(false));
+  }, [from, to, enabled]);
+  useFocusEffect(load);
+  return { data, loading, reload: load };
+}
+
+/** App usage and screen events for one calendar day (0 = today, -1 = yesterday). The day is worked out on each load, so it moves on past midnight. */
 export function useDayUsage(offsetDays: number, enabled: boolean) {
   const [data, setData] = useState<DayUsage | null>(null);
   const [loading, setLoading] = useState(false);

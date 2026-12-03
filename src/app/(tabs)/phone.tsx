@@ -1,14 +1,18 @@
+import { CalendarDays } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 
+import { Dropdown } from '../../components/Dropdown';
 import { LimitsSection } from '../../components/LimitsSection';
+import { PeriodNav } from '../../components/PeriodNav';
 import { RichChart } from '../../components/RichChart';
 import { Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
 import { AysaBlocker } from '../../../modules/aysa-usage/blocker';
 import { UsageAccessCard } from '../../components/UsageAccessCard';
 import type { AppUsage } from '../../../modules/aysa-usage';
 import { countUnlocks, formatDuration } from '../../lib/phone';
-import { dayRange, useAppIcon, useDayUsage, usePhoneStatus, useWeekTotals } from '../../lib/usePhone';
+import { periodBounds, shiftPeriod } from '../../lib/money/money';
+import { useAppIcon, useDayUsage, usePhoneStatus, useRangeUsage, useWeekTotals } from '../../lib/usePhone';
 import { radius, space } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
@@ -16,9 +20,12 @@ export default function Phone() {
   const { c } = useTheme();
   const { status } = usePhoneStatus();
   const allowed = !!status?.usageAccess;
-  const [offset, setOffset] = useState<0 | -1>(0);
-  const { data, loading } = useDayUsage(offset, allowed);
-  const { data: other } = useDayUsage(offset === 0 ? -1 : -2, allowed);
+  const [period, setPeriod] = useState<'day' | 'week'>('day');
+  const [anchor, setAnchor] = useState(() => new Date());
+  const { from, to } = periodBounds(period, anchor);
+  const prev = periodBounds(period, shiftPeriod(period, anchor, -1));
+  const { data, loading } = useRangeUsage(from, to, allowed);
+  const { data: other } = useRangeUsage(prev.from, prev.to, allowed);
   const week = useWeekTotals(allowed, 14);
   const [tab, setTab] = useState<'usage' | 'limits'>('usage');
   const [serviceOn, setServiceOn] = useState(() => AysaBlocker.isServiceEnabled());
@@ -26,7 +33,10 @@ export default function Phone() {
 
   if (!status) return <Screen>{null}</Screen>;
 
-  const { from, to } = dayRange(offset);
+  const thisOne = periodBounds(period, new Date()).from === from;
+  const before = period === 'day' ? (thisOne ? 'yesterday' : 'the day before') : thisOne ? 'last week' : 'the week before';
+  // Android keeps detailed app use for about a week, so older days come back empty.
+  const tooOld = to < periodBounds('day', new Date()).from - 7 * 86_400_000;
   const unlocks = data ? countUnlocks(data.events, from, to) : 0;
   const diff = data && other ? data.totalMs - other.totalMs : 0;
   const max = data?.apps[0]?.totalMs ?? 1;
@@ -55,14 +65,22 @@ export default function Phone() {
         <LimitsSection apps={todayData?.apps ?? []} serviceOn={serviceOn} onRefresh={() => setServiceOn(AysaBlocker.isServiceEnabled())} />
       ) : (
         <>
-          <Chips<0 | -1>
+          <Dropdown<'day' | 'week'>
+            label="Show"
+            value={period}
+            icon={<CalendarDays color={c.brand} size={18} strokeWidth={1.75} />}
             options={[
-              { label: 'Today', value: 0 },
-              { label: 'Yesterday', value: -1 },
+              { label: 'Day', value: 'day' },
+              { label: 'Week', value: 'week' },
             ]}
-            value={offset}
-            onChange={setOffset}
+            onChange={(p) => {
+              setPeriod(p);
+              setAnchor(new Date());
+            }}
           />
+          <View style={{ marginTop: -space[3] }}>
+            <PeriodNav period={period} anchor={anchor} onChange={setAnchor} />
+          </View>
 
           <Card style={styles.summary}>
             {loading && !data ? (
@@ -77,8 +95,8 @@ export default function Phone() {
                   {other ? (
                     <T v="caption" color={c.muted}>
                       {Math.abs(diff) < 5 * 60_000
-                        ? `About the same as ${offset === 0 ? 'yesterday' : 'the day before'}`
-                        : `${formatDuration(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${offset === 0 ? 'yesterday' : 'the day before'}`}
+                        ? `About the same as ${before}`
+                        : `${formatDuration(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${before}`}
                     </T>
                   ) : null}
                 </View>
@@ -113,7 +131,7 @@ export default function Phone() {
           <Card style={{ paddingVertical: 0 }}>
             {data && data.apps.length === 0 ? (
               <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
-                No app use recorded yet.
+                {tooOld ? 'Android keeps app use for about a week, so this is too far back.' : 'No app use recorded yet.'}
               </T>
             ) : (
               (data?.apps ?? []).slice(0, 15).map((a, i, arr) => (
