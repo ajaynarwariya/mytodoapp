@@ -9,7 +9,7 @@ import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
 import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
-import { Button, Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
+import { Button, Card, Screen, SectionTitle, T, Tabs } from '../../components/ui';
 import { AysaSms, smsAvailable } from '../../../modules/aysa-usage/sms';
 import {
   EXPENSE_CATEGORIES,
@@ -115,7 +115,7 @@ export default function Money() {
   const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[period];
 
   return (
-    <Screen>
+    <Screen sticky={1}>
       <View style={styles.head}>
         <T v="display" accessibilityRole="header" style={{ flex: 1 }}>
           Money
@@ -123,7 +123,7 @@ export default function Money() {
         <Button label="Add" icon={<Plus color={c.onBrand} size={18} strokeWidth={2} />} onPress={() => router.push('/money-add')} />
       </View>
 
-      <Chips
+      <Tabs
         options={[
           { label: 'Spending', value: 'spending' as const },
           { label: 'Bills', value: 'bills' as const },

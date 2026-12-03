@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DoctorSection, MealsSection, MedicineSection, StepsSection, WeightSection } from '../../components/HealthSections';
 
-import { Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
+import { Card, Screen, SectionTitle, T, Tabs } from '../../components/ui';
 import { WaterCard } from '../../components/WaterCard';
 import { formatTime } from '../../lib/schedule';
 import { glassesToday, waterHistory } from '../../lib/water';
@@ -26,11 +26,11 @@ export default function Health() {
   }
 
   return (
-    <Screen>
+    <Screen sticky={1}>
       <T v="display" accessibilityRole="header">
         Health
       </T>
-      <Chips<Section>
+      <Tabs<Section>
         options={[
           { label: 'Water', value: 'water' },
           { label: 'Medicine', value: 'medicine' },

@@ -1,6 +1,7 @@
-import { Children, useState, type ReactNode } from 'react';
+import { Children, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +21,13 @@ import { useTheme } from '../theme/useTheme';
 
 type Variant = keyof typeof type;
 
+const NBSP = '\u00A0';
+function padEnd(children: ReactNode): ReactNode {
+  if (typeof children === 'string' || typeof children === 'number') return `${children}${NBSP}`;
+  if (Array.isArray(children) && children.every((x) => typeof x === 'string' || typeof x === 'number')) return [...children, NBSP];
+  return children;
+}
+
 export function T({
   v = 'body',
   color,
@@ -27,24 +35,47 @@ export function T({
   ...rest
 }: TextProps & { v?: Variant; color?: string }) {
   const { c } = useTheme();
-  // 'simple' stops Android cutting off the last letter of a word with custom fonts (e.g. "Toda" for "Today").
-  return <Text textBreakStrategy="simple" {...rest} style={[type[v], { color: color ?? c.ink }, style]} />;
+  // Some Android phones (seen on OnePlus) measure our fonts a hair too narrow and drop the last letter
+  // ("Toda" for "Today"). A trailing no-break space gives the line that little extra room.
+  const children = Platform.OS === 'android' ? padEnd(rest.children) : rest.children;
+  return (
+    <Text textBreakStrategy="simple" {...rest} style={[type[v], { color: color ?? c.ink }, style]}>
+      {children}
+    </Text>
+  );
 }
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+/**
+ * A screen. With `sticky`, the child at that index (e.g. the section tabs) stays pinned at the top
+ * while the rest scrolls under it.
+ */
+export function Screen({ children, scroll = true, sticky }: { children: ReactNode; scroll?: boolean; sticky?: number }) {
   const { c } = useTheme();
+  const items = Children.toArray(children);
   // Sections fade and rise in one after another when a screen opens.
-  const body = (
-    <View style={styles.screenInner}>
-      {!scroll
-        ? children
-        : Children.toArray(children).map((child, i) => (
-        <Appear key={(child as { key?: string }).key ?? i} delay={Math.min(i, 8) * 45} style={styles.block}>
-          {child}
-        </Appear>
-          ))}
-    </View>
+  const appear = (child: ReactNode, i: number) => (
+    <Appear key={(child as { key?: string }).key ?? i} delay={Math.min(i, 8) * 45} style={styles.block}>
+      {child}
+    </Appear>
   );
+  if (scroll && sticky != null) {
+    return (
+      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.surface }}>
+        <ScrollView contentContainerStyle={styles.stickyContent} keyboardShouldPersistTaps="handled" stickyHeaderIndices={[sticky]}>
+          {items.map((child, i) =>
+            i === sticky ? (
+              <View key={`sticky${i}`} style={[styles.stickyBar, { backgroundColor: c.surface }]}>
+                {child}
+              </View>
+            ) : (
+              appear(child, i)
+            ),
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+  const body = <View style={styles.screenInner}>{!scroll ? children : items.map(appear)}</View>;
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.surface }}>
       {scroll ? (
@@ -55,6 +86,46 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
         body
       )}
     </SafeAreaView>
+  );
+}
+
+/** Section tabs in one row that never wraps; scroll sideways if they don't fit. The chosen one is kept in view. */
+export function Tabs<V extends string>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
+  const { c } = useTheme();
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const spots = useRef<Record<string, number>>({});
+  return (
+    <ScrollView
+      ref={ref}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginHorizontal: -space[4] }}
+      contentContainerStyle={{ gap: space[2], paddingHorizontal: space[4] }}
+      accessibilityRole="tablist"
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onLayout={(e) => {
+              spots.current[o.value] = e.nativeEvent.layout.x;
+            }}
+            onPress={() => {
+              onChange(o.value);
+              ref.current?.scrollTo({ x: Math.max(0, (spots.current[o.value] ?? 0) - space[8]), animated: true });
+            }}
+            style={[styles.chip, styles.tab, { borderColor: on ? c.brand : c.line, backgroundColor: on ? c.brand : c.card }]}
+          >
+            <T v="label" color={on ? c.onBrand : c.ink}>
+              {o.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -265,6 +336,9 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 const styles = StyleSheet.create({
   stepValue: { minWidth: 92, paddingHorizontal: space[2], paddingVertical: space[2], borderRadius: radius.md },
   block: { gap: space[6] },
+  stickyContent: { paddingHorizontal: space[4], paddingTop: space[6], paddingBottom: space[8], gap: space[6] },
+  stickyBar: { marginHorizontal: -space[4], paddingHorizontal: space[4], paddingVertical: space[2], marginVertical: -space[2] },
+  tab: { minHeight: 40, justifyContent: 'center', paddingHorizontal: space[4] },
   screenInner: { paddingHorizontal: space[4], paddingTop: space[6], gap: space[6] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[4] },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -space[3] },
