@@ -19,7 +19,7 @@ import java.lang.ref.WeakReference
 import java.text.DateFormat
 import java.util.Date
 
-// Full-screen alarm, like an incoming call: big icon, what it is for, "Open Aysa" and "Snooze".
+// Full-screen alarm, like an incoming call: big icon, what it is for, a big "Open Aysa", and small Snooze / Dismiss.
 class AysaAlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
 
@@ -45,6 +45,19 @@ class AysaAlarmActivity : Activity() {
       if (filled) setColor(Color.parseColor("#8F84FF")) else setStroke(dp(2), Color.parseColor("#3A3B66"))
     }
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(14) }
+    setOnClickListener { onClick() }
+  }
+
+  /** A small text button with a comfortable tap area (at least 48dp tall). */
+  private fun small(text: String, color: Int, onClick: () -> Unit) = TextView(this).apply {
+    this.text = text
+    setTextColor(color)
+    textSize = 15f
+    gravity = Gravity.CENTER
+    minHeight = dp(48)
+    setPadding(dp(18), dp(12), dp(18), dp(12))
+    contentDescription = text
+    isClickable = true
     setOnClickListener { onClick() }
   }
 
@@ -95,15 +108,14 @@ class AysaAlarmActivity : Activity() {
       addView(label(body, 17f, muted))
       addView(LinearLayout(context).apply { layoutParams = LinearLayout.LayoutParams(1, dp(32)) })
       addView(button("Open Aysa", true) { openApp(kind) })
-      addView(button("Snooze 10 min", false) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_SNOOZE, intent); finish() })
-      addView(label("", 6f, muted))
-      addView(TextView(context).apply {
-        text = "Dismiss"
-        setTextColor(muted)
-        textSize = 15f
+      // Snooze and Dismiss are small, quiet choices side by side; "Open Aysa" is the main one.
+      addView(LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        setPadding(0, dp(12), 0, dp(12))
-        setOnClickListener { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_DISMISS, intent); finish() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
+        addView(small("Snooze 10 min", muted) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_SNOOZE, intent); finish() })
+        addView(TextView(context).apply { text = "·"; setTextColor(muted); textSize = 15f })
+        addView(small("Dismiss", muted) { AysaAlarms.handle(this@AysaAlarmActivity, AysaAlarms.ACTION_DISMISS, intent); finish() })
       })
     }
     setContentView(root)

@@ -83,8 +83,14 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
   if (Platform.OS === 'web') return null;
   await cancelWater();
   AysaAlarm.cancelKind('water:');
+  // A repeating reminder stops once a glass is logged after it started (or reminders are turned off).
+  const since = AysaAlarm.nagSince('water');
+  if (!settings.waterReminders || !settings.waterRepeat || settings.waterAlarm || (since > 0 && (lastGlass(water)?.getTime() ?? 0) >= since)) {
+    AysaAlarm.stopNag('water');
+  }
   if (!settings.waterReminders) return null;
   const asAlarm = settings.waterAlarm && alarmAvailable;
+  const repeat = !asAlarm && settings.waterRepeat !== false && alarmAvailable;
   if ((await getPermission()) !== 'granted') return null;
 
   const now = new Date();
@@ -120,6 +126,10 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
         : `${nudges[i++ % nudges.length]} (${count} of ${settings.waterGoal} today)`;
     if (asAlarm) {
       AysaAlarm.schedule(`water:${r.at.getTime()}`, r.at, 'water', r.kind === 'morning' ? 'Good morning! Water first' : 'Time for water', body);
+      continue;
+    }
+    if (repeat) {
+      AysaAlarm.scheduleNag(`water:${r.at.getTime()}`, r.at, 'water', r.kind === 'morning' ? 'Aysa · Water' : 'Aysa · Drink water', body);
       continue;
     }
     await Notifications.scheduleNotificationAsync({

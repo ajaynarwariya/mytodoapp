@@ -150,8 +150,16 @@ export default function SettingsScreen() {
           title="Remind me to drink"
           hint="Only if I haven't logged a glass for a while"
           right={<Toggle label="Water reminders" value={s.waterReminders} onChange={(waterReminders) => update({ waterReminders })} />}
-          last
+          last={!alarmAvailable || s.waterAlarm}
         />
+        {alarmAvailable && !s.waterAlarm ? (
+          <Row
+            title="Keep reminding"
+            hint="Comes back every 30 seconds until you log a glass in Aysa, or snooze it (15 min, 30 min or 1 hour) from the notification"
+            right={<Toggle label="Keep reminding every 30 seconds" value={s.waterRepeat} onChange={(waterRepeat) => update({ waterRepeat })} />}
+            last
+          />
+        ) : null}
         <View style={{ gap: space[2], opacity: s.waterReminders ? 1 : 0.5 }}>
           <T v="label" color={c.muted}>
             GAP BETWEEN GLASSES

@@ -9,8 +9,9 @@ class AysaAlarmReceiver : BroadcastReceiver() {
     when (intent.action) {
       AysaAlarms.ACTION_FIRE -> {
         intent.getStringExtra("id")?.let { AysaAlarms.forget(ctx, it) }
-        AysaAlarms.ring(ctx, intent)
+        if (intent.getStringExtra("style") == "nag") AysaAlarms.nag(ctx, intent) else AysaAlarms.ring(ctx, intent)
       }
+      AysaAlarms.ACTION_NAG_SNOOZE -> AysaAlarms.snoozeNag(ctx, intent)
       AysaAlarms.ACTION_SNOOZE, AysaAlarms.ACTION_DISMISS -> AysaAlarms.handle(ctx, intent.action!!, intent)
     }
   }

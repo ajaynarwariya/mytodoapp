@@ -21,6 +21,19 @@ class AysaAlarmModule : Module() {
       AysaAlarms.schedule(context, id, atMs.toLong(), kind, title, body, extra)
     }
 
+    // A notification that repeats every 30 seconds from `atMs` until stopNag or a snooze.
+    Function("scheduleNag") { id: String, atMs: Double, kind: String, title: String, body: String ->
+      AysaAlarms.schedule(context, id, atMs.toLong(), kind, title, body, "", "nag", 0L)
+    }
+
+    Function("stopNag") { kind: String ->
+      AysaAlarms.stopNag(context, kind)
+    }
+
+    Function("nagSince") { kind: String ->
+      AysaAlarms.nagSince(context, kind).toDouble()
+    }
+
     Function("cancelKind") { prefix: String ->
       AysaAlarms.cancelKind(context, prefix)
     }

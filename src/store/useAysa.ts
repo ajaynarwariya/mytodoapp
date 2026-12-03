@@ -15,6 +15,8 @@ export interface Settings {
   waterReminders: boolean;
   /** Water reminders ring like an alarm (full screen, until answered) instead of a notification. */
   waterAlarm: boolean;
+  /** Water notification comes back every 30 seconds until a glass is logged or it is snoozed. */
+  waterRepeat: boolean;
   /** Medicine reminders ring like an alarm. */
   medAlarm: boolean;
   waterIntervalMin: number;
@@ -61,6 +63,7 @@ export const defaultSettings: Settings = {
   glassMl: 250,
   waterReminders: true,
   waterAlarm: false,
+  waterRepeat: true,
   medAlarm: false,
   waterIntervalMin: 0, // 0 = Auto: spread the goal over the waking day
   theme: 'system',
