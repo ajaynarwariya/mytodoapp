@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { rescheduleBedtime, rescheduleWater } from './notifications';
 import { checkRefills, refreshSteps, rescheduleHealth } from './healthSync';
 import { importBankSms, rescheduleMoneyReminders } from './money/sync';
-import { evaluateChallenges } from './planSync';
+import { evaluateChallenges, rescheduleTasks } from './planSync';
 import { checkBadges, rescheduleReports } from './daily';
 import { collectWidgetGlasses, updateWidget } from './widget';
 import { nudgeGentleApps, writeBlockRules } from './blockSync';
@@ -113,6 +113,14 @@ export function useReminderSync(enabled: boolean) {
     const id = setTimeout(() => rescheduleHealth().catch(() => {}), 500);
     return () => clearTimeout(id);
   }, [enabled, medicines, doses, meals, appointments]);
+
+  // Task reminders follow the task list.
+  const tasks = usePlan((s) => s.tasks);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setTimeout(() => rescheduleTasks().catch(() => {}), 500);
+    return () => clearTimeout(id);
+  }, [enabled, tasks]);
 
   useEffect(() => {
     if (!enabled) return;

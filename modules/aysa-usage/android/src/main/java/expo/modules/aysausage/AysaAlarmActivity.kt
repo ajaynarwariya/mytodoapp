@@ -73,7 +73,7 @@ class AysaAlarmActivity : Activity() {
     val muted = Color.parseColor("#A3A5C8")
 
     val icon = TextView(this).apply {
-      text = if (kind == "med") "💊" else "💧"
+      text = when (kind) { "med" -> "💊"; "task" -> "📋"; else -> "💧" }
       textSize = 64f
       gravity = Gravity.CENTER
       background = GradientDrawable().apply {

@@ -2,7 +2,8 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { AysaUsage } from '../../modules/aysa-usage';
-import { keptWindow, type ChallengeId } from './plan';
+import { AysaAlarm, alarmAvailable } from '../../modules/aysa-usage/alarm';
+import { keptWindow, taskReminderTime, type ChallengeId } from './plan';
 import { addDays, atClock, dayKey } from './schedule';
 import { useAysa } from '../store/useAysa';
 import { useHealth } from '../store/useHealth';
@@ -11,8 +12,17 @@ import { usePlan } from '../store/usePlan';
 const FOCUS_TAG = 'aysa-focus';
 export const FOCUS_CHANNEL = 'focus';
 
+const TASK_TAG = 'aysa-task';
+export const TASK_CHANNEL = 'tasks';
+
 export async function setupFocusChannel() {
   if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(TASK_CHANNEL, {
+    name: 'Task reminders',
+    description: 'Reminds you about a task at the time you set',
+    // eslint-disable-next-line import/namespace
+    importance: Notifications.AndroidImportance.HIGH,
+  });
   await Notifications.setNotificationChannelAsync(FOCUS_CHANNEL, {
     name: 'Focus timer',
     description: 'Tells you when a focus session or break ends',
@@ -99,5 +109,31 @@ export async function evaluateChallenges(now = new Date()) {
       if (now.getTime() >= asleep && next) results.bedtime = keptWindow(events, asleep - 60 * 60_000, asleep);
     }
     if (Object.keys(results).length) logChallenges(key, results);
+  }
+}
+
+/**
+ * Re-creates every task reminder from the saved tasks: a notification, or an alarm that rings like a call.
+ * Only open tasks with a time still ahead (within the next 30 days) are scheduled.
+ */
+export async function rescheduleTasks(now = new Date()) {
+  if (Platform.OS === 'web') return;
+  AysaAlarm.cancelKind('task:');
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(all.filter((n) => n.content.data?.tag === TASK_TAG).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  const today = dayKey(now);
+  const until = now.getTime() + 30 * 86400_000;
+  for (const t of usePlan.getState().tasks) {
+    const at = taskReminderTime(t, today);
+    if (!at || at.getTime() <= now.getTime() || at.getTime() > until) continue;
+    const body = t.notes ? t.notes.slice(0, 120) : t.priority === 'high' ? 'High priority' : 'Time for this task';
+    if (t.remindHow === 'alarm' && alarmAvailable) {
+      AysaAlarm.schedule(`task:${t.id}:${at.getTime()}`, at, 'task', t.title, body, JSON.stringify({ taskId: t.id }));
+    } else {
+      await Notifications.scheduleNotificationAsync({
+        content: { title: `Aysa · ${t.title}`, body, data: { tag: TASK_TAG, taskId: t.id } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: TASK_CHANNEL },
+      });
+    }
   }
 }

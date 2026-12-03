@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestStreak, currentStreak, keptWindow, screenMinutes, tasksForToday, upcomingTasks, type Task } from './plan.ts';
+import { bestStreak, currentStreak, keptWindow, screenMinutes, taskReminderTime, tasksForToday, upcomingTasks, type Task } from './plan.ts';
 import type { ScreenEvent } from './phone.ts';
 
 let n = 0;
@@ -41,4 +41,12 @@ test('phone-free window allows 2 minutes of glances', () => {
   assert.equal(keptWindow(glance, T('07:00'), T('07:30')), true);
   const scroll = [ev('07:05', 'on'), ev('07:20', 'off')];
   assert.equal(keptWindow(scroll, T('07:00'), T('07:30')), false);
+});
+
+test('task reminder time uses the due day, or today when undated', () => {
+  const base = { id: 'a', title: 'Call bank', notes: '', priority: 'medium' as const, area: 'work' as const, done: false, doneAt: null, createdAt: 0 };
+  assert.equal(taskReminderTime({ ...base, due: '2026-12-05', remindAt: '17:30' }, '2026-12-03')?.toString(), new Date(2026, 11, 5, 17, 30).toString());
+  assert.equal(taskReminderTime({ ...base, due: null, remindAt: '09:00' }, '2026-12-03')?.toString(), new Date(2026, 11, 3, 9, 0).toString());
+  assert.equal(taskReminderTime({ ...base, due: '2026-12-05', remindAt: null }, '2026-12-03'), null);
+  assert.equal(taskReminderTime({ ...base, due: '2026-12-05', remindAt: '09:00', done: true }, '2026-12-03'), null);
 });

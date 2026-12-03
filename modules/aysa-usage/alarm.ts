@@ -14,14 +14,14 @@ const native = requireOptionalNativeModule<AysaAlarmNative>('AysaAlarm');
 export const alarmAvailable = native != null;
 
 export interface AlarmEvent {
-  kind: 'water' | 'med';
+  kind: 'water' | 'med' | 'task';
   action: 'done' | 'open' | 'snooze' | 'dismiss';
   extra: string;
   at: number;
 }
 
 export const AysaAlarm = {
-  schedule: (id: string, at: Date, kind: 'water' | 'med', title: string, body: string, extra = '') =>
+  schedule: (id: string, at: Date, kind: 'water' | 'med' | 'task', title: string, body: string, extra = '') =>
     native?.schedule(id, at.getTime(), kind, title, body, extra),
   cancelKind: (prefix: string) => native?.cancelKind(prefix),
   takeEvents: (): AlarmEvent[] => {

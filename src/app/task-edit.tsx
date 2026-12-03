@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { AlarmClock, Bell, BellOff, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Chips, Screen, Stepper, T } from '../components/ui';
 import type { Area, Priority } from '../lib/plan';
-import { addDays, dayKey } from '../lib/schedule';
+import { addDays, clockToMinutes, dayKey, formatClock, minutesToClock, type ClockTime } from '../lib/schedule';
 import { newId } from '../store/useMoney';
 import { usePlan } from '../store/usePlan';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
-import { canPick, pickDayOf } from '../lib/pickers';
+import { canPick, pickClock, pickDayOf } from '../lib/pickers';
+import { AysaAlarm, alarmAvailable } from '../../modules/aysa-usage/alarm';
 
 export default function TaskEdit() {
   const { c } = useTheme();
@@ -23,6 +24,10 @@ export default function TaskEdit() {
   const [area, setArea] = useState<Area>(existing?.area ?? 'work');
   const [due, setDue] = useState<string | null>(existing ? existing.due : dayKey(new Date()));
   const [sure, setSure] = useState(false);
+  // Reminder: off, a notification, or an alarm that rings like a call. Default time: next full hour.
+  const [how, setHow] = useState<'off' | 'notify' | 'alarm'>(existing?.remindAt ? (existing.remindHow ?? 'notify') : 'off');
+  const [at, setAt] = useState<ClockTime>(existing?.remindAt ?? minutesToClock(Math.min(23 * 60, (new Date().getHours() + 1) * 60)));
+  const [fullScreenOk] = useState(() => !alarmAvailable || AysaAlarm.canFullScreen());
   const today = dayKey(new Date());
 
   const dueLabel = !due
@@ -38,6 +43,10 @@ export default function TaskEdit() {
     setDue(next < today ? null : next);
   };
 
+  // "today", "tomorrow" or "on Fri, 5 Dec"; undated tasks remind today.
+  const whenWords = !due || due === today ? 'today' : dueLabel === 'Tomorrow' ? 'tomorrow' : `on ${dueLabel}`;
+  const passed = how !== 'off' && (!due || due === today) && clockToMinutes(at) <= new Date().getHours() * 60 + new Date().getMinutes();
+
   const save = () => {
     if (!title.trim()) return;
     saveTask({
@@ -50,6 +59,8 @@ export default function TaskEdit() {
       done: existing?.done ?? false,
       doneAt: existing?.doneAt ?? null,
       createdAt: existing?.createdAt ?? Date.now(),
+      remindAt: how === 'off' ? null : at,
+      remindHow: how === 'off' ? undefined : how,
     });
     router.back();
   };
@@ -125,6 +136,74 @@ export default function TaskEdit() {
           />
         </View>
       </Card>
+      <Card style={{ gap: space[3] }}>
+        <T v="label" color={c.muted}>
+          REMIND ME
+        </T>
+        <View style={styles.remindRow}>
+          {(
+            [
+              { v: 'off', label: 'Off', Icon: BellOff },
+              { v: 'notify', label: 'Notification', Icon: Bell },
+              { v: 'alarm', label: 'Alarm', Icon: AlarmClock },
+            ] as const
+          ).map(({ v, label, Icon }) => {
+            const on = how === v;
+            return (
+              <Pressable
+                key={v}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={label}
+                onPress={() => setHow(v)}
+                style={[styles.remindOpt, { borderColor: on ? c.brand : c.line, backgroundColor: on ? c.brandTint : c.surface }]}
+              >
+                <View style={[styles.check, { borderColor: on ? c.brand : c.muted, backgroundColor: on ? c.brand : 'transparent' }]}>
+                  {on ? <T v="caption" color={c.onBrand}>✓</T> : null}
+                </View>
+                <Icon color={on ? c.brand : c.muted} size={22} strokeWidth={1.75} />
+                <T v="label" color={on ? c.brand : c.ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {label}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+        {how !== 'off' ? (
+          <>
+            <View style={styles.inline}>
+              <T v="task" style={{ flex: 1 }}>
+                At
+              </T>
+              <Stepper
+                label="reminder time"
+                value={formatClock(at)}
+                onMinus={() => setAt(minutesToClock(clockToMinutes(at) - 15))}
+                onPlus={() => setAt(minutesToClock(clockToMinutes(at) + 15))}
+                onPressValue={() => pickClock(at, 'Remind me at').then((t) => t && setAt(t))}
+              />
+            </View>
+            <T v="caption" color={c.muted}>
+              {how === 'alarm'
+                ? `Rings like a call ${whenWords} at ${formatClock(at)}, even when the phone is locked. Snooze for 10 minutes or open the task.`
+                : `A notification ${whenWords} at ${formatClock(at)}. Tap it to open your tasks.`}
+            </T>
+            {passed ? (
+              <T v="caption" color={c.danger}>
+                That time has already passed today. Pick a later time or another day.
+              </T>
+            ) : null}
+            {how === 'alarm' && !alarmAvailable ? (
+              <T v="caption" color={c.danger}>
+                Alarms ring only in the installed Android app; here you’ll get a notification.
+              </T>
+            ) : null}
+            {how === 'alarm' && !fullScreenOk ? (
+              <Button kind="text" label="Allow full-screen alerts so it can ring on the lock screen" onPress={() => AysaAlarm.openFullScreenSettings()} />
+            ) : null}
+          </>
+        ) : null}
+      </Card>
       <Button label="Save" onPress={save} disabled={!title.trim()} />
       {existing ? (
         sure ? (
@@ -159,4 +238,7 @@ const styles = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderRadius: radius.md, padding: space[3] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  remindRow: { flexDirection: 'row', gap: space[2] },
+  remindOpt: { flex: 1, minWidth: 0, alignItems: 'center', gap: space[1], borderWidth: 1.5, borderRadius: radius.md, paddingVertical: space[3], paddingHorizontal: space[1] },
+  check: { position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

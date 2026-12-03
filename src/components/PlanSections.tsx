@@ -21,7 +21,7 @@ import {
   type Task,
 } from '../lib/plan';
 import { finishTimerIfDone, startTimer, stopTimer } from '../lib/planSync';
-import { addDays, aysaDayKey, dayKey } from '../lib/schedule';
+import { addDays, aysaDayKey, dayKey, formatClock } from '../lib/schedule';
 import { useAysa } from '../store/useAysa';
 import { newId } from '../store/useMoney';
 import { usePlan } from '../store/usePlan';
@@ -164,6 +164,7 @@ function TaskRow({ t, today, last, onToggle }: { t: Task; today: string; last: b
         <T v="caption" color={isOverdue(t, today) ? c.priorityHigh : c.muted} numberOfLines={1}>
           {t.area === 'work' ? 'Work' : 'Personal'}
           {due}
+          {t.remindAt && !t.done ? ` · ${t.remindHow === 'alarm' ? '⏰' : '🔔'} ${formatClock(t.remindAt)}` : ''}
           {t.notes ? ` · ${t.notes}` : ''}
         </T>
       </Pressable>

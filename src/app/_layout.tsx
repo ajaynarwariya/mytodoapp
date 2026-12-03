@@ -148,6 +148,11 @@ function useNotificationActions(ready: boolean) {
         router.navigate('/report');
         return;
       }
+      if (tag === 'aysa-task') {
+        Notifications.clearLastNotificationResponse();
+        router.navigate({ pathname: '/plan', params: { section: 'tasks' } });
+        return;
+      }
       if (tag === 'aysa-focus') {
         Notifications.clearLastNotificationResponse();
         router.navigate({ pathname: '/plan', params: { section: 'focus' } });

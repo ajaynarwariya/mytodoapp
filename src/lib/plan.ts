@@ -14,6 +14,19 @@ export interface Task {
   done: boolean;
   doneAt: number | null;
   createdAt: number;
+  /** Reminder time on the due day ("HH:MM"); none when missing. */
+  remindAt?: string | null;
+  /** How to remind: a notification, or ringing like a call. */
+  remindHow?: 'notify' | 'alarm';
+}
+
+/** When the task's reminder should go off, or null (no reminder, done, or no time). Undated tasks use today. */
+export function taskReminderTime(t: Task, today: string): Date | null {
+  if (t.done || !t.remindAt) return null;
+  const [h, m] = t.remindAt.split(':').map(Number);
+  const d = new Date(`${t.due ?? today}T00:00:00`);
+  d.setHours(h, m, 0, 0);
+  return d;
 }
 
 const PRI: Record<Priority, number> = { high: 0, medium: 1, low: 2 };

@@ -35,7 +35,7 @@ object AysaAlarms {
   private fun fireIntent(ctx: Context, id: String) =
     Intent(ctx, AysaAlarmReceiver::class.java).setAction(ACTION_FIRE).putExtra("id", id)
 
-  /** Rings at `at` (ms). `kind` is "water" or "med"; `extra` is passed back with the button the person taps. */
+  /** Rings at `at` (ms). `kind` is "water", "med" or "task"; `extra` is passed back with the button the person taps. */
   fun schedule(ctx: Context, id: String, at: Long, kind: String, title: String, body: String, extra: String) {
     val am = ctx.getSystemService(AlarmManager::class.java) ?: return
     val i = fireIntent(ctx, id).putExtra("kind", kind).putExtra("title", title).putExtra("body", body).putExtra("extra", extra)
@@ -98,10 +98,14 @@ object AysaAlarms {
     return PendingIntent.getBroadcast(ctx, code, i, FLAGS)
   }
 
-  /** Opens Aysa on the Water or Medicine section (aysa://health?section=...). */
+  /** Opens Aysa where this reminder belongs: Water, Medicine, or the task list. */
   fun openAppIntent(ctx: Context, kind: String): Intent {
-    val section = if (kind == "med") "medicine" else "water"
-    return Intent(Intent.ACTION_VIEW, android.net.Uri.parse("aysa://health?section=$section"))
+    val link = when (kind) {
+      "med" -> "aysa://health?section=medicine"
+      "task" -> "aysa://plan?section=tasks"
+      else -> "aysa://health?section=water"
+    }
+    return Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
       .setPackage(ctx.packageName)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
   }
