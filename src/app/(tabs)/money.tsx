@@ -31,6 +31,8 @@ import { useMoney } from '../../store/useMoney';
 import { radius, space, type } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
+const PAGE = 15;
+
 export default function Money() {
   const { c } = useTheme();
   const txs = useMoney((s) => s.txs);
@@ -41,7 +43,8 @@ export default function Money() {
   const [anchor, setAnchor] = useState(() => new Date());
   const [query, setQuery] = useState('');
   const [smsOk, setSmsOk] = useState(AysaSms.hasPermission());
-  const [showAll, setShowAll] = useState(false);
+  // How many transactions to show; starts again at PAGE whenever the period, account or search changes.
+  const [paging, setPaging] = useState({ key: '', n: PAGE });
   const [section, setSection] = useState<'spending' | 'bills' | 'goals' | 'lend'>('spending');
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const names = useMoney((s) => s.accountNames);
@@ -86,7 +89,11 @@ export default function Money() {
         (!q || `${t.merchant ?? ''} ${t.vpa ?? ''} ${t.note} ${t.category}`.toLowerCase().includes(q)),
     );
   }, [base, from, to, query]);
-  const shown = showAll ? list : list.slice(0, 30);
+  const listKey = `${period}|${from}|${accountFilter}|${query.trim()}`;
+  const limit = paging.key === listKey ? paging.n : PAGE;
+  const shown = list.slice(0, limit);
+  const more = list.length - shown.length;
+  const showMore = (n: number) => setPaging({ key: listKey, n: limit + n });
   const biggest = useMemo(() => list.filter((t) => txKind(t) === 'expense').sort((a, b) => b.amount - a.amount).slice(0, 5), [list]);
   const queryTotal = query.trim() ? list.filter((t) => t.type === 'debit' && !t.transfer).reduce((n, t) => n + t.amount, 0) : 0;
 
@@ -442,7 +449,25 @@ export default function Money() {
           ))
         )}
       </Card>
-      {!showAll && list.length > shown.length ? <Button kind="outline" label={`Show all ${list.length}`} onPress={() => setShowAll(true)} /> : null}
+      {more > 0 ? (
+        <>
+          <T v="caption" color={c.muted} style={{ textAlign: 'center' }}>
+            Showing {shown.length} of {list.length}
+          </T>
+          <View style={styles.moreRow}>
+            <View style={{ flex: 1 }}>
+              <Button kind="outline" label={`Show ${Math.min(PAGE, more)} more`} onPress={() => showMore(PAGE)} />
+            </View>
+            {more > PAGE ? (
+              <View style={{ flex: 1 }}>
+                <Button kind="outline" label={`Show all ${list.length}`} onPress={() => showMore(more)} />
+              </View>
+            ) : null}
+          </View>
+        </>
+      ) : !query.trim() ? (
+        <Button kind="outline" label={`See the ${unit} before`} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} />
+      ) : null}
       {list.length && Platform.OS !== 'web' ? <Button kind="text" label={`Export this ${unit} to Excel (CSV)`} onPress={exportCsv} /> : null}
         </>
       )}
@@ -531,6 +556,7 @@ function ReviewItem({ t, onPick, onTransfer }: { t: Tx; onPick: (category: strin
 }
 
 const styles = StyleSheet.create({
+  moreRow: { flexDirection: 'row', gap: space[2] },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   month: { flexDirection: 'row', alignItems: 'center', marginTop: -space[3] },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
