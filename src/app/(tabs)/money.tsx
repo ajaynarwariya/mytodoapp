@@ -7,6 +7,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
+import { RichChart } from '../../components/RichChart';
 import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
 import { Button, Card, Screen, SectionTitle, Segmented, T } from '../../components/ui';
@@ -33,6 +34,9 @@ import { radius, space, type } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
 const PAGE = 15;
+
+/** ₹1.2L, ₹5.8k, ₹300 */
+const compactINR = (n: number) => (n >= 100000 ? `₹${Math.round(n / 10000) / 10}L` : n >= 1000 ? `₹${Math.round(n / 100) / 10}k` : `₹${Math.round(n)}`);
 
 export default function Money() {
   const { c } = useTheme();
@@ -77,7 +81,15 @@ export default function Money() {
   const isCurrent = isNowBefore(to);
   const daysLeft = isCurrent ? days - new Date().getDate() + 1 : 0;
   const byAccount = useMemo(() => [...spentByAccount(base, from, to).entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), [base, from, to]);
-  const trend = useMemo(() => (period === 'month' ? monthlyTotals(base, month, 6) : []), [base, month, period]);
+  // Two years of months, so the chart can compare 12 months with the 12 before.
+  const trend = useMemo(
+    () =>
+      monthlyTotals(base, month, 24).map((m) => {
+        const [yy, mm] = m.key.split('-').map(Number);
+        return { key: m.key, day: new Date(yy, mm - 1, 1), value: m.spent };
+      }),
+    [base, month],
+  );
   const left = budgets.monthly > 0 ? budgets.monthly - s.spent : 0;
   const toReview = base.filter((t) => !t.reviewed && t.date >= from && t.date < to);
 
@@ -291,12 +303,19 @@ export default function Money() {
         </View>
       </Card>
 
-      {trend.some((m) => m.spent > 0) ? (
+      {trend.some((m) => m.value > 0) ? (
         <>
-          <SectionTitle>Last 6 months</SectionTitle>
-          <Card>
-            <MonthTrend data={trend} />
-          </Card>
+          <SectionTitle>Monthly spending</SectionTitle>
+          <RichChart
+            data={trend}
+            step="month"
+            unit=""
+            lowerIsBetter
+            goal={budgets.monthly > 0 ? budgets.monthly : undefined}
+            goalLabel="Budget"
+            short={compactINR}
+            long={(n) => formatINR(Math.round(n))}
+          />
         </>
       ) : null}
 
@@ -496,33 +515,6 @@ function labelFor(period: Period, from: number, to: number): string {
   }
   if (period === 'month') return f.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   return String(f.getFullYear());
-}
-
-function MonthTrend({ data }: { data: { key: string; spent: number; income: number }[] }) {
-  const { c } = useTheme();
-  const max = Math.max(1, ...data.map((d) => d.spent));
-  return (
-    <View style={styles.chart}>
-      {data.map((d, i) => {
-        const [y, m] = d.key.split('-').map(Number);
-        const label = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'short' });
-        const last = i === data.length - 1;
-        return (
-          <View key={d.key} style={styles.barCol} accessibilityLabel={`${label}: ${formatINR(d.spent)} spent`}>
-            <T v="caption" color={c.muted} numberOfLines={1}>
-              {d.spent >= 100000 ? `${Math.round(d.spent / 10000) / 10}L` : d.spent >= 1000 ? `${Math.round(d.spent / 100) / 10}k` : Math.round(d.spent)}
-            </T>
-            <View style={[styles.barTrack, { backgroundColor: c.brandTint }]}>
-              <View style={{ height: Math.max(3, (d.spent / max) * 100), backgroundColor: last ? c.brand : c.muted, opacity: last ? 1 : 0.55, borderRadius: radius.sm }} />
-            </View>
-            <T v="label" color={last ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {label}
-            </T>
-          </View>
-        );
-      })}
-    </View>
-  );
 }
 
 function ReviewItem({ t, onPick, onTransfer }: { t: Tx; onPick: (category: string) => void; onTransfer: () => void }) {

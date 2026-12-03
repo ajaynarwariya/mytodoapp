@@ -1,5 +1,5 @@
 import { TrendingDown, TrendingUp } from 'lucide-react-native';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
@@ -9,69 +9,98 @@ import { useTheme } from '../theme/useTheme';
 
 export interface ChartDay {
   key: string;
+  /** The day, or the first day of the month when `step` is 'month'. */
   day: Date;
   value: number;
 }
 
 const H = 170; // drawing height
 const TOP = 22; // room for value labels
+const GUTTER = 50; // right side, holds the Goal / Avg labels so they never sit on bars
 
 /**
- * A daily chart you can explore: 7 or 30 days, goal line, average line, tap a bar for that day,
- * and a summary (average, best day, days the goal was met, change against the period before).
- * `data` is oldest first and ends with today; pass twice the longest range to compare periods.
+ * The app's chart: switch range (e.g. 7 / 30 days or 6 / 12 months), see a summary (average, highest,
+ * how often the goal was met, change against the period before), a goal or limit line, an average line,
+ * and tap any bar for its details. `data` is oldest first and ends with the current day or month;
+ * pass twice the longest range to compare with the period before.
  */
 export function RichChart({
   data,
-  goal,
   unit,
-  short = (n) => String(n),
-  long = (n) => n.toLocaleString('en-IN'),
+  goal,
+  goalLabel = 'Goal',
+  lowerIsBetter = false,
+  step = 'day',
+  ranges = step === 'day' ? [7, 30] : [6, 12],
+  short = (n) => String(Math.round(n)),
+  long = (n) => Math.round(n).toLocaleString('en-IN'),
 }: {
   data: ChartDay[];
-  goal: number;
+  /** Word after a number, e.g. "glasses". Empty when `long` already says it (₹, h). */
   unit: string;
+  /** Target to reach, or a limit to stay under when `lowerIsBetter`. */
+  goal?: number;
+  goalLabel?: string;
+  /** Spending or screen time: less is good, more is shown as a warning. */
+  lowerIsBetter?: boolean;
+  step?: 'day' | 'month';
+  ranges?: number[];
   /** Compact number for bar labels, e.g. 6.2k. */
   short?: (n: number) => string;
   /** Full number for the summary. */
   long?: (n: number) => string;
 }) {
   const { c } = useTheme();
-  const [range, setRange] = useState<7 | 30>(7);
+  const [range, setRange] = useState(ranges[0]);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   const days = data.slice(-range);
+  if (!days.length) return null;
   const before = data.slice(-range * 2, -range);
   const total = days.reduce((n, d) => n + d.value, 0);
   const avg = total / days.length;
-  const best = days.reduce((b, d) => (d.value > b.value ? d : b), days[0]);
-  const met = days.filter((d) => d.value >= goal).length;
+  const high = days.reduce((b, d) => (d.value > b.value ? d : b), days[0]);
+  const good = (v: number) => (goal == null ? true : lowerIsBetter ? v <= goal : v >= goal);
+  const met = goal == null ? 0 : days.filter((d) => good(d.value)).length;
   const prevAvg = before.length === range ? before.reduce((n, d) => n + d.value, 0) / range : null;
   const change = prevAvg && prevAvg > 0 ? Math.round(((avg - prevAvg) / prevAvg) * 100) : null;
-  const max = Math.max(goal * 1.15, ...days.map((d) => d.value), 1);
+  const max = Math.max((goal ?? 0) * 1.15, ...days.map((d) => d.value), 1);
 
   const sel = days.find((d) => d.key === picked) ?? days[days.length - 1];
   const selIndex = days.indexOf(sel);
-  const isToday = (i: number) => i === days.length - 1;
-  const dayName = (d: ChartDay, i: number) =>
-    isToday(i) ? 'Today' : d.day.toLocaleDateString(undefined, range === 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
+  const isNow = (i: number) => i === days.length - 1;
+  const word = step === 'day' ? 'days' : 'months';
+  const nowWord = step === 'day' ? 'Today' : 'This month';
+  const name = (d: ChartDay, i: number) =>
+    step === 'month'
+      ? d.day.toLocaleDateString(undefined, { month: 'short' })
+      : isNow(i)
+        ? 'Today'
+        : d.day.toLocaleDateString(undefined, range <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
+  const fullName = (d: ChartDay) =>
+    step === 'month'
+      ? d.day.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+      : d.day.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  const withUnit = (n: number) => `${long(n)}${unit ? ` ${unit}` : ''}`;
+  // Show every label when they fit, otherwise every 7th counted back from the latest.
+  const showLabel = (i: number) => days.length <= 12 || i % 7 === (days.length - 1) % 7;
 
-  // Bars use the width minus a right gutter that holds the Goal / Avg labels, so labels never sit on bars.
-  const GUTTER = 46;
   const plotW = Math.max(0, width - GUTTER);
   const slot = plotW / days.length;
-  const barW = Math.max(4, Math.min(30, slot * (range === 7 ? 0.56 : 0.62)));
+  const barW = Math.max(4, Math.min(30, slot * (days.length <= 12 ? 0.56 : 0.62)));
   const y = (v: number) => TOP + (H - TOP) * (1 - v / max);
-  const goalY = y(goal);
+  const goalY = goal != null ? y(goal) : null;
   const avgY = y(avg);
+  const upIsGood = !lowerIsBetter;
 
   const stat = (label: string, value: string, sub?: string) => (
     <View style={[styles.stat, { backgroundColor: c.surface }]}>
       <T v="caption" color={c.muted} numberOfLines={1}>
         {label}
       </T>
-      <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+      <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         {value}
       </T>
       {sub ? (
@@ -84,39 +113,45 @@ export function RichChart({
 
   return (
     <Card style={{ gap: space[4] }}>
-      <Chips<7 | 30>
-        options={[
-          { label: '7 days', value: 7 },
-          { label: '30 days', value: 30 },
-        ]}
-        value={range}
-        onChange={(r) => {
-          setRange(r);
-          setPicked(null);
-        }}
-      />
+      {ranges.length > 1 ? (
+        <Chips<number>
+          options={ranges.map((r) => ({ label: `${r} ${word}`, value: r }))}
+          value={range}
+          onChange={(r) => {
+            setRange(r);
+            setPicked(null);
+          }}
+        />
+      ) : null}
 
       <View style={styles.stats}>
-        {stat('Daily average', long(Math.round(avg)), unit)}
-        {stat('Best day', long(best.value), best.value > 0 ? dayName(best, days.indexOf(best)) : '—')}
-        {stat('Goal met', `${met} of ${days.length}`, 'days')}
+        {stat(step === 'day' ? 'Daily average' : 'Average', long(avg), unit || undefined)}
+        {stat(lowerIsBetter ? 'Highest' : 'Best', long(high.value), high.value > 0 ? name(high, days.indexOf(high)) : '—')}
+        {goal != null
+          ? stat(lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal met', `${met} of ${days.length}`, word)
+          : stat('Total', long(total), `${range} ${word}`)}
       </View>
 
       {change != null ? (
         <View style={styles.trend}>
-          {change >= 0 ? <TrendingUp color={c.brand} size={18} strokeWidth={2} /> : <TrendingDown color={c.sun} size={18} strokeWidth={2} />}
+          {change >= 0 ? (
+            <TrendingUp color={upIsGood ? c.brand : c.sun} size={18} strokeWidth={2} />
+          ) : (
+            <TrendingDown color={upIsGood ? c.sun : c.brand} size={18} strokeWidth={2} />
+          )}
           <T v="body" color={c.muted} style={{ flex: 1 }}>
-            {change === 0 ? 'Same as' : `${Math.abs(change)}% ${change > 0 ? 'more than' : 'less than'}`} the {range} days before
+            {change === 0 ? 'Same as' : `${Math.abs(change)}% ${change > 0 ? 'more than' : 'less than'}`} the {range} {word} before
           </T>
         </View>
       ) : null}
 
       <View style={[styles.detail, { backgroundColor: c.brandTint }]} accessibilityLiveRegion="polite">
         <T v="label" color={c.brand}>
-          {sel.day.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+          {isNow(selIndex) ? `${nowWord} · ${fullName(sel)}` : fullName(sel)}
         </T>
         <T v="task" color={c.ink}>
-          {long(sel.value)} {unit} · {goal > 0 ? `${Math.round((sel.value / goal) * 100)}% of goal` : ''}
+          {withUnit(sel.value)}
+          {goal ? ` · ${Math.round((sel.value / goal) * 100)}% of ${goalLabel.toLowerCase()}` : ''}
         </T>
       </View>
 
@@ -125,13 +160,13 @@ export function RichChart({
           <>
             <Svg width={width} height={H + 24}>
               <Defs>
-                <LinearGradient id="barHit" x1="0" y1="0" x2="0" y2="1">
+                <LinearGradient id={`good${gid}`} x1="0" y1="0" x2="0" y2="1">
                   <Stop offset="0" stopColor={c.brand} stopOpacity="1" />
-                  <Stop offset="1" stopColor={c.brand} stopOpacity="0.55" />
+                  <Stop offset="1" stopColor={c.brand} stopOpacity="0.5" />
                 </LinearGradient>
-                <LinearGradient id="barMiss" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={c.muted} stopOpacity="0.75" />
-                  <Stop offset="1" stopColor={c.muted} stopOpacity="0.3" />
+                <LinearGradient id={`off${gid}`} x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={lowerIsBetter ? c.sun : c.muted} stopOpacity={lowerIsBetter ? '0.95' : '0.75'} />
+                  <Stop offset="1" stopColor={lowerIsBetter ? c.sun : c.muted} stopOpacity="0.3" />
                 </LinearGradient>
               </Defs>
               {days.map((d, i) => {
@@ -147,26 +182,37 @@ export function RichChart({
                       width={barW}
                       height={Math.max(3, H - top)}
                       rx={Math.min(8, barW / 2)}
-                      fill={d.value >= goal ? 'url(#barHit)' : 'url(#barMiss)'}
+                      fill={good(d.value) ? `url(#good${gid})` : `url(#off${gid})`}
                       stroke={on ? c.ink : 'none'}
                       strokeWidth={on ? 1.5 : 0}
                     />
                   </G>
                 );
               })}
-              <Line x1={0} x2={plotW} y1={goalY} y2={goalY} stroke={c.brand} strokeWidth={1.5} strokeDasharray="6 5" />
-              <SvgText x={width - 2} y={goalY + 4} fill={c.brand} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="end">
-                {`Goal ${short(goal)}`}
-              </SvgText>
-              {avg > 0 ? (
+              {goalY != null ? (
                 <>
-                  <Line x1={0} x2={plotW} y1={avgY} y2={avgY} stroke={c.sun} strokeWidth={1.2} strokeDasharray="2 4" />
-                  <SvgText x={width - 2} y={Math.abs(avgY - goalY) < 14 ? avgY + 13 : avgY + 4} fill={c.sun} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="end">
-                    {`Avg ${short(Math.round(avg))}`}
+                  <Line x1={0} x2={plotW} y1={goalY} y2={goalY} stroke={lowerIsBetter ? c.sun : c.brand} strokeWidth={1.5} strokeDasharray="6 5" />
+                  <SvgText x={width - 2} y={goalY + 4} fill={lowerIsBetter ? c.sun : c.brand} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="end">
+                    {`${goalLabel} ${short(goal ?? 0)}`}
                   </SvgText>
                 </>
               ) : null}
-              {range === 7
+              {avg > 0 ? (
+                <>
+                  <Line x1={0} x2={plotW} y1={avgY} y2={avgY} stroke={c.muted} strokeWidth={1.2} strokeDasharray="2 4" />
+                  <SvgText
+                    x={width - 2}
+                    y={goalY != null && Math.abs(avgY - goalY) < 14 ? avgY + 13 : avgY + 4}
+                    fill={c.muted}
+                    fontSize={11}
+                    fontFamily={fonts.bodySemi}
+                    textAnchor="end"
+                  >
+                    {`Avg ${short(avg)}`}
+                  </SvgText>
+                </>
+              ) : null}
+              {days.length <= 12
                 ? days.map((d, i) =>
                     d.value > 0 ? (
                       <SvgText key={`v${d.key}`} x={slot * i + slot / 2} y={y(d.value) - 6} fill={c.muted} fontSize={11} fontFamily={fonts.body} textAnchor="middle">
@@ -176,29 +222,29 @@ export function RichChart({
                   )
                 : null}
               {days.map((d, i) =>
-                range === 7 || i % 7 === (days.length - 1) % 7 ? (
+                showLabel(i) ? (
                   <SvgText
                     key={`l${d.key}`}
-                    // The last label hugs the right edge so "Today" is never cut off in the 30-day view.
-                    x={range === 30 && isToday(i) ? plotW + 4 : slot * i + slot / 2}
+                    // The latest label hugs the right edge when bars are thin, so "Today" is never cut off.
+                    x={days.length > 12 && isNow(i) ? plotW + 4 : slot * i + slot / 2}
                     y={H + 18}
-                    fill={i === selIndex || isToday(i) ? c.brand : c.muted}
+                    fill={i === selIndex || isNow(i) ? c.brand : c.muted}
                     fontSize={12}
                     fontFamily={i === selIndex ? fonts.bodySemi : fonts.body}
-                    textAnchor={range === 30 && isToday(i) ? 'end' : 'middle'}
+                    textAnchor={days.length > 12 && isNow(i) ? 'end' : 'middle'}
                   >
-                    {dayName(d, i)}
+                    {name(d, i)}
                   </SvgText>
                 ) : null,
               )}
             </Svg>
             {/* Tap targets over each bar */}
-            <View style={styles.hits}>
-              {days.map((d, i) => (
+            <View style={[styles.hits, { right: GUTTER }]}>
+              {days.map((d) => (
                 <Pressable
                   key={d.key}
                   accessibilityRole="button"
-                  accessibilityLabel={`${d.day.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}: ${long(d.value)} ${unit}`}
+                  accessibilityLabel={`${fullName(d)}: ${withUnit(d.value)}`}
                   onPress={() => setPicked(d.key)}
                   style={{ flex: 1 }}
                 />
@@ -209,17 +255,24 @@ export function RichChart({
       </View>
 
       <View style={styles.legend}>
-        <View style={[styles.swatch, { backgroundColor: c.brand }]} />
-        <T v="caption" color={c.muted}>
-          Goal reached
-        </T>
-        <View style={[styles.swatch, { backgroundColor: c.muted, opacity: 0.6 }]} />
-        <T v="caption" color={c.muted}>
-          Below goal
-        </T>
-        <View style={[styles.dash, { borderColor: c.sun }]} />
+        {goal != null ? (
+          <>
+            <View style={[styles.swatch, { backgroundColor: c.brand }]} />
+            <T v="caption" color={c.muted}>
+              {lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal reached'}
+            </T>
+            <View style={[styles.swatch, { backgroundColor: lowerIsBetter ? c.sun : c.muted, opacity: lowerIsBetter ? 1 : 0.6 }]} />
+            <T v="caption" color={c.muted}>
+              {lowerIsBetter ? `Over ${goalLabel.toLowerCase()}` : 'Below goal'}
+            </T>
+          </>
+        ) : null}
+        <View style={[styles.dash, { borderColor: c.muted }]} />
         <T v="caption" color={c.muted}>
           Average
+        </T>
+        <T v="caption" color={c.muted} style={{ flexBasis: '100%' }}>
+          Tap a bar to see that {step}.
         </T>
       </View>
     </Card>
@@ -231,8 +284,8 @@ const styles = StyleSheet.create({
   stat: { flex: 1, minWidth: 0, borderRadius: radius.md, padding: space[3], gap: 2 },
   trend: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   detail: { borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], gap: 2 },
-  hits: { position: 'absolute', top: 0, left: 0, right: 46, bottom: 0, flexDirection: 'row' },
+  hits: { position: 'absolute', top: 0, left: 0, bottom: 0, flexDirection: 'row' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
   swatch: { width: 10, height: 10, borderRadius: 3 },
-  dash: { width: 16, borderTopWidth: 2, borderStyle: 'dashed', marginLeft: space[2] },
+  dash: { width: 16, borderTopWidth: 2, borderStyle: 'dotted' },
 });

@@ -47,10 +47,6 @@ export function DaySky({ phase, progress, height = 250, children }: { phase: Sky
                 <Stop offset="0" stopColor={sky.top} />
                 <Stop offset="1" stopColor={sky.bottom} />
               </LinearGradient>
-              <RadialGradient id="sunBody" cx="35%" cy="35%" r="70%">
-                <Stop offset="0" stopColor={night ? '#ffffff' : '#fff6c2'} />
-                <Stop offset="1" stopColor={night ? '#d9dcf5' : '#ffb21f'} />
-              </RadialGradient>
             </Defs>
             <Path d={`M0 0H${width}V${height}H0Z`} fill="url(#skyBg)" />
             <Path
@@ -65,14 +61,21 @@ export function DaySky({ phase, progress, height = 250, children }: { phase: Sky
           {night ? <Stars width={width} height={height} animate={!reduce} /> : null}
           <Glow x={bx} y={by} night={night} animate={!reduce} />
           <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+            {/* The gradient lives in this Svg: Android can't use one defined in another Svg (the sun showed black). */}
+            <Defs>
+              <RadialGradient id="sunBody" cx="35%" cy="35%" r="70%">
+                <Stop offset="0" stopColor={night ? '#ffffff' : '#fff6c2'} />
+                <Stop offset="1" stopColor={night ? '#d9dcf5' : '#ffb21f'} />
+              </RadialGradient>
+              {night ? (
+                <Mask id="moonCut">
+                  <Rect x={bx - 20} y={by - 20} width={40} height={40} fill="#fff" />
+                  <Circle cx={bx + 7} cy={by - 5} r={13} fill="#000" />
+                </Mask>
+              ) : null}
+            </Defs>
             {night ? (
               <>
-                <Defs>
-                  <Mask id="moonCut">
-                    <Rect x={bx - 20} y={by - 20} width={40} height={40} fill="#fff" />
-                    <Circle cx={bx + 7} cy={by - 5} r={13} fill="#000" />
-                  </Mask>
-                </Defs>
                 <Circle cx={bx} cy={by} r={15} fill="url(#sunBody)" mask="url(#moonCut)" />
               </>
             ) : (

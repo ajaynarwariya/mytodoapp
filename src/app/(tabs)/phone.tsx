@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 
 import { LimitsSection } from '../../components/LimitsSection';
+import { RichChart } from '../../components/RichChart';
 import { Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
 import { AysaBlocker } from '../../../modules/aysa-usage/blocker';
 import { UsageAccessCard } from '../../components/UsageAccessCard';
@@ -18,7 +19,7 @@ export default function Phone() {
   const [offset, setOffset] = useState<0 | -1>(0);
   const { data, loading } = useDayUsage(offset, allowed);
   const { data: other } = useDayUsage(offset === 0 ? -1 : -2, allowed);
-  const week = useWeekTotals(allowed);
+  const week = useWeekTotals(allowed, 14);
   const [tab, setTab] = useState<'usage' | 'limits'>('usage');
   const [serviceOn, setServiceOn] = useState(() => AysaBlocker.isServiceEnabled());
   const { data: todayData } = useDayUsage(0, allowed && tab === 'limits');
@@ -96,10 +97,15 @@ export default function Phone() {
 
           {week.length ? (
             <>
-              <SectionTitle>Last 7 days</SectionTitle>
-              <Card>
-                <WeekChart week={week} />
-              </Card>
+              <SectionTitle>Screen time</SectionTitle>
+              <RichChart
+                data={week.map((d) => ({ key: d.day.toISOString(), day: d.day, value: d.ms / 3_600_000 }))}
+                unit=""
+                lowerIsBetter
+                ranges={[7, 14]}
+                short={(h) => `${Math.round(h * 10) / 10}h`}
+                long={(h) => formatDuration(h * 3_600_000)}
+              />
             </>
           ) : null}
 
@@ -147,31 +153,6 @@ function AppRow({ app, max, last }: { app: AppUsage; max: number; last: boolean 
           Opened {app.opens} {app.opens === 1 ? 'time' : 'times'}
         </T>
       </View>
-    </View>
-  );
-}
-
-function WeekChart({ week }: { week: { day: Date; ms: number }[] }) {
-  const { c } = useTheme();
-  const max = Math.max(60 * 60_000, ...week.map((d) => d.ms));
-  return (
-    <View style={styles.chart}>
-      {week.map((d, i) => {
-        const isToday = i === week.length - 1;
-        return (
-          <View key={d.day.toISOString()} style={styles.barCol} accessibilityLabel={`${d.day.toLocaleDateString(undefined, { weekday: 'long' })}: ${formatDuration(d.ms)}`}>
-            <T v="caption" color={c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {Math.round(d.ms / 360_000) / 10}h
-            </T>
-            <View style={[styles.barTrack, { backgroundColor: c.brandTint }]}>
-              <View style={{ height: Math.max(4, (d.ms / max) * 120), backgroundColor: isToday ? c.brand : c.muted, opacity: isToday ? 1 : 0.55, borderRadius: radius.sm }} />
-            </View>
-            <T v="label" color={isToday ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {isToday ? 'Today' : d.day.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
-            </T>
-          </View>
-        );
-      })}
     </View>
   );
 }
