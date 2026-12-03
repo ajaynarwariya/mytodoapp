@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { bodyPosition, pines, ridge } from '../lib/landscape';
 import { useReducedMotion } from '../lib/motion';
 import type { SkyPhase } from '../lib/sky';
 import { radius } from '../theme/tokens';
@@ -94,44 +95,6 @@ export function skyIsDark(phase: SkyPhase) {
   return LOOKS[phase].light;
 }
 
-/** A natural-looking ridge line: a few sine waves of different sizes added together. */
-function ridge(width: number, height: number, base: number, amp: number, seed: number, steps = 28) {
-  let d = `M0 ${height}`;
-  for (let i = 0; i <= steps; i++) {
-    const x = (i / steps) * width;
-    const u = i / steps;
-    const y =
-      base -
-      amp *
-        (0.55 * Math.sin(u * 5.1 + seed) +
-          0.3 * Math.sin(u * 11.7 + seed * 2.3) +
-          0.15 * Math.sin(u * 23.3 + seed * 4.1));
-    d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
-  }
-  return `${d} L${width} ${height} Z`;
-}
-
-function ridgeY(width: number, x: number, base: number, amp: number, seed: number) {
-  const u = x / width;
-  return base - amp * (0.55 * Math.sin(u * 5.1 + seed) + 0.3 * Math.sin(u * 11.7 + seed * 2.3) + 0.15 * Math.sin(u * 23.3 + seed * 4.1));
-}
-
-/** Pine trees standing on the nearest hill. */
-function pines(width: number, base: number, amp: number, seed: number) {
-  let d = '';
-  const count = Math.round(width / 9);
-  for (let i = 0; i < count; i++) {
-    // Clumps of trees with gaps, like a real tree line.
-    if (Math.sin(i * 0.9 + seed) + 0.6 * Math.sin(i * 2.7) < -0.5) continue;
-    const x = (i + 0.5 * Math.sin(i * 3.1)) * (width / count);
-    const h = 7 + 8 * Math.abs(Math.sin(i * 2.3 + 1));
-    const w = h * 0.5;
-    const y = ridgeY(width, x, base, amp, seed) + 2;
-    d += `M${x.toFixed(1)} ${(y - h).toFixed(1)} L${(x + w / 2).toFixed(1)} ${y.toFixed(1)} L${(x - w / 2).toFixed(1)} ${y.toFixed(1)} Z `;
-  }
-  return d;
-}
-
 /**
  * The Today header: a sky that follows your day. The sun rises over the mountains at wake-up (left)
  * and sets behind them at bedtime (right); at night the moon does the same and the stars come out.
@@ -146,9 +109,7 @@ export function DaySky({ phase, progress, height = 250, children }: { phase: Sky
   // Low points sit behind the mountains, so the sun really rises and sets.
   const yBase = height - 46;
   const cy = height - 150;
-  const t = Math.min(1, Math.max(0, progress));
-  const bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * (width / 2) + t * t * x1;
-  const by = (1 - t) * (1 - t) * yBase + 2 * (1 - t) * t * cy + t * t * yBase;
+  const { x: bx, y: by } = bodyPosition(progress, width, x0, x1, yBase, cy);
   const horizon = height - 62;
 
   return (

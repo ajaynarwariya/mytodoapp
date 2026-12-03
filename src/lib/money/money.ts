@@ -249,6 +249,33 @@ export function dailySpent(txs: Tx[], from: number, to: number): { from: number;
   return out;
 }
 
+/** The next local midnight after `from` (handles 23- or 25-hour days). */
+export function nextDay(from: number): number {
+  const d = new Date(from);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+}
+
+/** Days of the period that have started by `now`, newest first (for the Day picker). */
+export function pastDays<T extends { from: number }>(days: T[], now: number): T[] {
+  return days.filter((d) => d.from <= now).reverse();
+}
+
+/** "Today", "Yesterday", "Tue, 17 Nov", "1 Dec – 7 Dec", "December 2026" or "2026". */
+export function periodLabel(period: Period, from: number, to: number, now = new Date()): string {
+  const f = new Date(from);
+  if (period === 'day') {
+    if (from === periodBounds('day', now).from) return 'Today';
+    if (from === shiftPeriod('day', now, -1).getTime()) return 'Yesterday';
+    return f.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  if (period === 'week') {
+    const l = new Date(to - 1);
+    return `${f.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${l.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  }
+  if (period === 'month') return f.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return String(f.getFullYear());
+}
+
 /** Transactions split into days (local midnight), keeping their order. */
 export function groupByDay<T extends { date: number }>(txs: T[]): { from: number; txs: T[] }[] {
   const out: { from: number; txs: T[] }[] = [];

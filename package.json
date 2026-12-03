@@ -48,7 +48,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test src/lib/*.test.ts src/lib/money/*.test.ts",
     "lint": "expo lint",
-    "e2e": "node e2e/screens.js && node e2e/flows.js"
+    "e2e": "node e2e/screens.js && node e2e/flows.js && node e2e/features.js"
   },
   "private": true
 }

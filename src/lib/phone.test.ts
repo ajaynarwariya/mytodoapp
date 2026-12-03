@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { continuousUseMinutes, countUnlocks, guessSleep, screenOnPeriods, type ScreenEvent } from './phone.ts';
+import { chartHours, compareWith, continuousUseMinutes, countUnlocks, formatDuration, guessSleep, screenOnPeriods, usageEnd, usageTooOld, type ScreenEvent } from './phone.ts';
 
 const T = (s: string) => new Date(s).getTime();
 const ev = (s: string, type: ScreenEvent['type']): ScreenEvent => ({ t: T(s), type });
@@ -58,4 +58,56 @@ test('a long phone-free morning does not beat a short night', () => {
   assert.ok(g);
   assert.equal(hm(g.start), '01:30');
   assert.equal(hm(g.end), '06:00');
+});
+
+test('usageEnd: a finished range is read in full', () => {
+  const from = T('2026-12-01T00:00:00');
+  const to = T('2026-12-02T00:00:00');
+  assert.equal(usageEnd(from, to, T('2026-12-03T18:00:00')), to);
+});
+
+test('usageEnd: a range still running stops at now', () => {
+  const from = T('2026-12-03T00:00:00');
+  assert.equal(usageEnd(from, T('2026-12-04T00:00:00'), T('2026-12-03T18:00:00')), T('2026-12-03T18:00:00'));
+});
+
+test('usageEnd: yesterday is read only up to the same time as today has reached', () => {
+  const today = T('2026-12-03T00:00:00');
+  const now = T('2026-12-03T18:00:00');
+  assert.equal(usageEnd(T('2026-12-02T00:00:00'), today, now, today), T('2026-12-02T18:00:00'));
+});
+
+test('usageEnd: last week is read only as far as this week has got', () => {
+  const thisWeek = T('2026-11-30T00:00:00');
+  const now = T('2026-12-03T18:00:00'); // Thursday evening
+  assert.equal(usageEnd(T('2026-11-23T00:00:00'), thisWeek, now, thisWeek), T('2026-11-26T18:00:00'));
+});
+
+test('compareWith: wording for days and weeks, running or finished', () => {
+  assert.equal(compareWith('day', true), 'yesterday by this time');
+  assert.equal(compareWith('day', false), 'the day before');
+  assert.equal(compareWith('week', true), 'last week by this time');
+  assert.equal(compareWith('week', false), 'the week before');
+});
+
+test('usageTooOld: the last week is fine, older ranges are not', () => {
+  const now = new Date('2026-12-03T18:00:00');
+  assert.equal(usageTooOld(T('2026-12-03T00:00:00'), now), false);
+  assert.equal(usageTooOld(T('2026-11-27T00:00:00'), now), false);
+  assert.equal(usageTooOld(T('2026-11-25T00:00:00'), now), true);
+});
+
+test('chartHours: short values that fit the chart boxes', () => {
+  assert.equal(chartHours(0.75), '45m');
+  assert.equal(chartHours(5.3), '5h 18m');
+  assert.equal(chartHours(4), '4h');
+  assert.equal(chartHours(28.2), '28h');
+  assert.ok(chartHours(9.99).length <= 6);
+});
+
+test('formatDuration: minutes, hours and both', () => {
+  assert.equal(formatDuration(20_000), '< 1 min');
+  assert.equal(formatDuration(41 * 60_000), '41 min');
+  assert.equal(formatDuration(120 * 60_000), '2h');
+  assert.equal(formatDuration(132 * 60_000), '2h 12m');
 });

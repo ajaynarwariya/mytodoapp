@@ -96,6 +96,32 @@ export function continuousUseMinutes(events: ScreenEvent[], now: number): number
   return Math.floor((now - start) / 60_000);
 }
 
+/**
+ * Where to stop reading usage for `from`–`to`: never past now, and with `sameAs` (the start of the period
+ * still running) only as far into this range as that period has got, so today until now is compared with
+ * yesterday until the same time.
+ */
+export function usageEnd(from: number, to: number, now: number, sameAs?: number): number {
+  return Math.min(to, now, sameAs != null ? from + (now - sameAs) : Infinity);
+}
+
+/** What the screen time is compared with: "yesterday by this time", "the day before", "last week by this time"... */
+export function compareWith(period: 'day' | 'week', running: boolean): string {
+  if (period === 'day') return running ? 'yesterday by this time' : 'the day before';
+  return running ? 'last week by this time' : 'the week before';
+}
+
+/** Android keeps detailed app use for about a week; a range ending before that comes back empty. */
+export function usageTooOld(to: number, now: Date): boolean {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return to < today - 7 * 86_400_000;
+}
+
+/** Hours for the screen-time chart boxes, kept short: "45m", "5h 18m", "28h". */
+export function chartHours(h: number): string {
+  return h >= 10 ? `${Math.round(h)}h` : formatDuration(h * 3_600_000).replace(/ min$/, 'm');
+}
+
 export function formatDuration(ms: number): string {
   const mins = Math.round(ms / 60_000);
   if (mins < 1) return '< 1 min';

@@ -22,6 +22,8 @@ import {
   monthlyTotals,
   dailySpent,
   groupByDay,
+  nextDay,
+  pastDays,
   periodBounds,
   shiftPeriod,
   summarizeRange,
@@ -53,7 +55,7 @@ export default function Money() {
   const [smsOk, setSmsOk] = useState(AysaSms.hasPermission());
   // How many transactions to show; starts again at PAGE whenever the period, account or search changes.
   const [paging, setPaging] = useState({ key: '', n: PAGE });
-  // A day picked in the Day by day calendar; forgotten when the period or account changes.
+  // A day picked in the Day filter; forgotten when the period or account changes.
   const [dayPick, setDayPick] = useState({ key: '', from: 0 });
   const [section, setSection] = useState<'spending' | 'bills' | 'goals' | 'lend'>('spending');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -83,7 +85,7 @@ export default function Money() {
   const periodKey = `${period}|${from}|${accountFilter}`;
   const pickedDay = dayPick.key === periodKey && dayPick.from ? dayPick.from : null;
   const listFrom = pickedDay ?? from;
-  const listTo = pickedDay ? new Date(new Date(pickedDay).setDate(new Date(pickedDay).getDate() + 1)).getTime() : to;
+  const listTo = pickedDay ? nextDay(pickedDay) : to;
   const perDay = useMemo(() => (period === 'week' || period === 'month' ? dailySpent(base, from, to) : []), [base, from, to, period]);
   const s = useMemo(() => summarizeRange(base, from, to), [base, from, to]);
   const month = monthKey(anchor);
@@ -238,12 +240,9 @@ export default function Money() {
           icon={<CalendarDays color={c.brand} size={18} strokeWidth={1.75} />}
           options={[
             { value: '0', label: `All days of the ${unit}`, hint: `${formatINR(s.spent)} spent` },
-            ...perDay
-              .filter((d) => !isNowBefore(d.from))
-              .reverse()
-              .map((d) => ({
+            ...pastDays(perDay, nowMs()).map((d) => ({
                 value: String(d.from),
-                label: labelOfPeriod('day', d.from, d.from + 86_400_000),
+                label: labelOfPeriod('day', d.from, nextDay(d.from)),
                 hint: d.spent ? `${formatINR(d.spent)} spent · ${d.count} ${d.count === 1 ? 'payment' : 'payments'}` : 'Nothing spent',
               })),
           ]}
@@ -487,7 +486,7 @@ export default function Money() {
           )
         ) : (
           groupByDay(shown).map((g, gi, groups) => {
-            const end = new Date(new Date(g.from).setDate(new Date(g.from).getDate() + 1)).getTime();
+            const end = nextDay(g.from);
             const day = summarizeRange(list, g.from, end);
             return (
               <View key={g.from}>
@@ -545,6 +544,10 @@ export default function Money() {
 }
 
 /** True while the period has not ended yet. */
+function nowMs() {
+  return Date.now();
+}
+
 function isNowBefore(end: number) {
   return Date.now() < end;
 }

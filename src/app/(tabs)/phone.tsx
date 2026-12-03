@@ -10,7 +10,7 @@ import { Card, Chips, Screen, SectionTitle, T } from '../../components/ui';
 import { AysaBlocker } from '../../../modules/aysa-usage/blocker';
 import { UsageAccessCard } from '../../components/UsageAccessCard';
 import type { AppUsage } from '../../../modules/aysa-usage';
-import { countUnlocks, formatDuration } from '../../lib/phone';
+import { chartHours, compareWith, countUnlocks, formatDuration, usageTooOld } from '../../lib/phone';
 import { periodBounds, shiftPeriod } from '../../lib/money/money';
 import { useAppIcon, useDayUsage, usePhoneStatus, useRangeUsage, useWeekTotals } from '../../lib/usePhone';
 import { radius, space } from '../../theme/tokens';
@@ -35,10 +35,8 @@ export default function Phone() {
 
   if (!status) return <Screen>{null}</Screen>;
 
-  const before =
-    period === 'day' ? (running ? 'yesterday by this time' : 'the day before') : running ? 'last week by this time' : 'the week before';
-  // Android keeps detailed app use for about a week, so older days come back empty.
-  const tooOld = to < periodBounds('day', new Date()).from - 7 * 86_400_000;
+  const before = compareWith(period, running);
+  const tooOld = usageTooOld(to, new Date());
   const unlocks = data ? countUnlocks(data.events, from, to) : 0;
   const diff = data && other ? data.totalMs - other.totalMs : 0;
   const empty = !!data && data.totalMs === 0;
@@ -129,7 +127,7 @@ export default function Phone() {
                 lowerIsBetter
                 ranges={[7, 14]}
                 short={(h) => `${Math.round(h * 10) / 10}h`}
-                long={(h) => (h >= 10 ? `${Math.round(h)}h` : formatDuration(h * 3_600_000).replace(/ min$/, 'm'))}
+                long={chartHours}
               />
             </>
           ) : null}

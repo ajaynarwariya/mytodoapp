@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 
 import { AysaUsage, usageAvailable, type AppUsage, type ScreenEvent } from '../../modules/aysa-usage';
 import { getPermission } from './notifications';
+import { usageEnd } from './phone';
 import { addDays } from './schedule';
 
 export interface PhoneStatus {
@@ -76,7 +77,7 @@ export function useRangeUsage(from: number, to: number, enabled: boolean, sameAs
   const [loading, setLoading] = useState(false);
   const load = useCallback(() => {
     if (!enabled) return;
-    const end = Math.min(to, Date.now(), sameAs != null ? from + (Date.now() - sameAs) : Infinity);
+    const end = usageEnd(from, to, Date.now(), sameAs);
     if (end <= from) {
       setData({ apps: [], events: [], totalMs: 0 });
       return;

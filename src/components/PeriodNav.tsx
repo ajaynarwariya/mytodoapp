@@ -2,26 +2,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { T } from './ui';
-import { periodBounds, shiftPeriod, type Period } from '../lib/money/money';
+import { periodBounds, periodLabel, shiftPeriod, type Period } from '../lib/money/money';
 import { useTheme } from '../theme/useTheme';
 
 const UNIT: Record<Period, string> = { day: 'day', week: 'week', month: 'month', year: 'year' };
 
-/** "Today", "Yesterday", "Tue, 17 Nov", "1 Dec – 7 Dec", "December 2026" or "2026". */
-export function periodLabel(period: Period, from: number, to: number): string {
-  const f = new Date(from);
-  if (period === 'day') {
-    if (from === periodBounds('day', new Date()).from) return 'Today';
-    if (from === shiftPeriod('day', new Date(), -1).getTime()) return 'Yesterday';
-    return f.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  }
-  if (period === 'week') {
-    const l = new Date(to - 1);
-    return `${f.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${l.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
-  }
-  if (period === 'month') return f.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  return String(f.getFullYear());
-}
+export { periodLabel };
 
 /** ‹ period › : step back and forward through days, weeks, months or years. Forward stops at the current one. */
 export function PeriodNav({ period, anchor, onChange }: { period: Period; anchor: Date; onChange: (d: Date) => void }) {

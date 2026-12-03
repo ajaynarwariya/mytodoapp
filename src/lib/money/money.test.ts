@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { budgetAlerts, dailySpent, groupByDay, findDuplicate, formatINR, guessCategory, summarize, toCsv, type Tx } from './money.ts';
+import { budgetAlerts, dailySpent, groupByDay, nextDay, pastDays, periodBounds, periodLabel, shiftPeriod, findDuplicate, formatINR, guessCategory, summarize, toCsv, type Tx } from './money.ts';
 
 const D = (s: string) => new Date(s).getTime();
 let n = 0;
@@ -103,4 +103,65 @@ test('groupByDay: consecutive transactions on the same day go together', () => {
     { date: D('2026-12-01T12:00:00') },
   ]);
   assert.deepEqual(g.map((x) => [x.from, x.txs.length]), [[D('2026-12-03T00:00:00'), 2], [D('2026-12-01T00:00:00'), 1]]);
+});
+
+test('nextDay: the next local midnight, also across a month and year end', () => {
+  assert.equal(nextDay(D('2026-12-03T00:00:00')), D('2026-12-04T00:00:00'));
+  assert.equal(nextDay(D('2026-11-30T00:00:00')), D('2026-12-01T00:00:00'));
+  assert.equal(nextDay(D('2026-12-31T00:00:00')), D('2027-01-01T00:00:00'));
+});
+
+test('pastDays: only days that have started, newest first (the Day picker list)', () => {
+  const days = [D('2026-12-01T00:00:00'), D('2026-12-02T00:00:00'), D('2026-12-03T00:00:00'), D('2026-12-04T00:00:00')].map((from) => ({ from }));
+  assert.deepEqual(pastDays(days, D('2026-12-03T09:00:00')).map((d) => d.from), [D('2026-12-03T00:00:00'), D('2026-12-02T00:00:00'), D('2026-12-01T00:00:00')]);
+  assert.deepEqual(pastDays(days, D('2026-11-20T00:00:00')), []);
+  // Does not change the list it was given.
+  assert.equal(days[0].from, D('2026-12-01T00:00:00'));
+});
+
+test('periodLabel: Today, Yesterday, a date, a week span, a month and a year', () => {
+  const now = new Date('2026-12-03T15:00:00');
+  const day = (s: string) => { const b = periodBounds('day', new Date(s)); return periodLabel('day', b.from, b.to, now); };
+  assert.equal(day('2026-12-03T10:00:00'), 'Today');
+  assert.equal(day('2026-12-02T23:59:00'), 'Yesterday');
+  assert.match(day('2026-12-01T12:00:00'), /1/);
+  assert.notEqual(day('2026-12-01T12:00:00'), 'Yesterday');
+  const w = periodBounds('week', now);
+  assert.match(periodLabel('week', w.from, w.to, now), /–/);
+  const m = periodBounds('month', now);
+  assert.match(periodLabel('month', m.from, m.to, now), /2026/);
+  const y = periodBounds('year', now);
+  assert.equal(periodLabel('year', y.from, y.to, now), '2026');
+});
+
+test('periodBounds + shiftPeriod: a week is 7 days and stepping back lands on the week before', () => {
+  const now = new Date('2026-12-03T15:00:00');
+  const w = periodBounds('week', now);
+  assert.equal(Math.round((w.to - w.from) / 86_400_000), 7);
+  assert.ok(w.from <= now.getTime() && now.getTime() < w.to);
+  const prev = periodBounds('week', shiftPeriod('week', now, -1));
+  assert.equal(prev.to, w.from);
+});
+
+test('picking one day: payments from midnight up to (not including) the next midnight', () => {
+  const pick = D('2026-12-02T00:00:00');
+  const txs = [tx({ date: D('2026-12-01T23:59:00') }), tx({ date: D('2026-12-02T00:00:00') }), tx({ date: D('2026-12-02T23:59:00') }), tx({ date: D('2026-12-03T00:00:00') })];
+  const shown = txs.filter((t) => t.date >= pick && t.date < nextDay(pick));
+  assert.equal(shown.length, 2);
+});
+
+test('dailySpent: one entry per day, spends and payment counts on the right day, own transfers left out', () => {
+  const txs = [
+    tx({ amount: 200, date: D('2026-12-01T09:00:00') }),
+    tx({ amount: 50, date: D('2026-12-01T20:00:00') }),
+    tx({ amount: 1000, type: 'credit', category: 'Salary', date: D('2026-12-02T10:00:00') }),
+    tx({ amount: 500, transfer: true, date: D('2026-12-03T10:00:00') }),
+  ];
+  const days = dailySpent(txs, D('2026-12-01T00:00:00'), D('2026-12-04T00:00:00'));
+  assert.deepEqual(days.map((d) => [d.spent, d.count]), [[250, 2], [0, 0], [0, 0]]);
+});
+
+test('groupByDay: an empty list gives no days; one payment gives one day', () => {
+  assert.deepEqual(groupByDay([]), []);
+  assert.equal(groupByDay([{ date: D('2026-12-03T10:00:00') }]).length, 1);
 });

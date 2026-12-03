@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Card, Chips, T } from './ui';
+import { statsNeedSmallText } from '../lib/chartText';
 import { fonts, radius, space } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
@@ -104,13 +105,14 @@ export function RichChart({
   const avgY = y(avg);
   const upIsGood = !lowerIsBetter;
 
-  const stat = (label: string, value: string, sub?: string) => (
+  // Long values ("5h 18m", "₹12,400") would be cut off in a narrow box: the whole row then uses a smaller size.
+  const smallStats = statsNeedSmallText([long(avg), long(high.value), goal != null ? `${met} of ${counted.length}` : long(total)]);
+  const stat = (label: string, value: string, sub?: string, small = false) => (
     <View style={[styles.stat, { backgroundColor: c.surface }]}>
       <T v="caption" color={c.muted} numberOfLines={1}>
         {label}
       </T>
-      {/* Long values ("5h 18m", "₹12,400") start smaller so they fit a narrow box on every phone. */}
-      <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={value.length > 5 && { fontSize: 17, lineHeight: 27 }}>
+      <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={small && { fontSize: 17, lineHeight: 27 }}>
         {value}
       </T>
       {sub ? (
@@ -135,11 +137,11 @@ export function RichChart({
       ) : null}
 
       <View style={styles.stats}>
-        {stat(perLabel ?? (step === 'day' ? 'Per day' : 'Average'), long(avg), unit || undefined)}
-        {stat(lowerIsBetter ? 'Highest' : 'Best', long(high.value), high.value > 0 ? name(high, days.indexOf(high)) : '—')}
+        {stat(perLabel ?? (step === 'day' ? 'Per day' : 'Average'), long(avg), unit || undefined, smallStats)}
+        {stat(lowerIsBetter ? 'Highest' : 'Best', long(high.value), high.value > 0 ? name(high, days.indexOf(high)) : '—', smallStats)}
         {goal != null
-          ? stat(lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal met', `${met} of ${counted.length}`, recordedOnly ? 'recorded' : word)
-          : stat('Total', long(total), `${range} ${word}`)}
+          ? stat(lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal met', `${met} of ${counted.length}`, recordedOnly ? 'recorded' : word, smallStats)
+          : stat('Total', long(total), `${range} ${word}`, smallStats)}
       </View>
 
       {change != null ? (
