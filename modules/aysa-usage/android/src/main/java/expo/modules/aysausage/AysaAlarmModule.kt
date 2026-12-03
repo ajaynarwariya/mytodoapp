@@ -21,17 +21,25 @@ class AysaAlarmModule : Module() {
       AysaAlarms.schedule(context, id, atMs.toLong(), kind, title, body, extra)
     }
 
-    // A notification that repeats every 30 seconds from `atMs` until stopNag or a snooze.
-    Function("scheduleNag") { id: String, atMs: Double, kind: String, title: String, body: String ->
-      AysaAlarms.schedule(context, id, atMs.toLong(), kind, title, body, "", "nag", 0L)
+    // A notification that repeats every 30 seconds from `atMs` until stopNag or a snooze. `chain` names it.
+    Function("scheduleNag") { id: String, atMs: Double, kind: String, title: String, body: String, chain: String ->
+      AysaAlarms.schedule(context, id, atMs.toLong(), kind, title, body, "", "nag", 0L, chain)
     }
 
-    Function("stopNag") { kind: String ->
-      AysaAlarms.stopNag(context, kind)
+    Function("snoozeNag") { chain: String, kind: String, title: String, body: String, mins: Int ->
+      AysaAlarms.snoozeChain(context, chain, kind, title, body, "", mins)
     }
 
-    Function("nagSince") { kind: String ->
-      AysaAlarms.nagSince(context, kind).toDouble()
+    Function("stopNag") { chain: String ->
+      AysaAlarms.stopNag(context, chain)
+    }
+
+    Function("nagSince") { chain: String ->
+      AysaAlarms.nagSince(context, chain).toDouble()
+    }
+
+    Function("activeNags") {
+      AysaAlarms.activeNags(context)
     }
 
     Function("cancelKind") { prefix: String ->

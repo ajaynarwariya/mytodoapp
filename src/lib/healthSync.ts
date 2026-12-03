@@ -48,7 +48,18 @@ export async function rescheduleHealth(now = new Date()) {
   AysaAlarm.cancelKind('med:');
   if ((await Notifications.getPermissionsAsync()).status !== 'granted') return;
   const h = useHealth.getState();
-  const medAlarm = useAysa.getState().settings.medAlarm && alarmAvailable;
+  const settings = useAysa.getState().settings;
+  const medAlarm = settings.medAlarm && alarmAvailable;
+  const medRepeat = !medAlarm && settings.repeatReminders && alarmAvailable;
+
+  // Repeating dose reminders stop once the dose is marked taken (or the medicine is gone or paused).
+  for (const chain of AysaAlarm.activeNags().filter((c) => c.startsWith('med:'))) {
+    // "med:<id>:<day>:<HH:MM>" (the time has its own colon)
+    const [, medId, day, ...clock] = chain.split(':');
+    const time = clock.join(':');
+    const med = h.medicines.find((x) => x.id === medId);
+    if (!medRepeat || !med?.active || h.doses[doseKey(medId, day, time)]) AysaAlarm.stopNag(chain);
+  }
 
   for (const m of h.medicines.filter((x) => x.active)) {
     const food = m.food === 'before' ? ' before food' : m.food === 'after' ? ' after food' : '';
@@ -63,6 +74,18 @@ export async function rescheduleHealth(now = new Date()) {
           const dk = dayKey(day);
           if (at <= now || h.doses[doseKey(m.id, dk, time)]) continue;
           AysaAlarm.schedule(`med:${m.id}:${dk}:${time}`, at, 'med', `${m.name}`, `Time for ${m.dose}${food}.`, JSON.stringify({ medId: m.id, day: dk, time }));
+        }
+        continue;
+      }
+      if (medRepeat) {
+        // A reminder at the dose time, today and tomorrow, that keeps coming back until the dose is marked taken.
+        for (const offset of [0, 1]) {
+          const day = addDays(now, offset);
+          const at = new Date(day);
+          at.setHours(hh, mm, 0, 0);
+          const dk = dayKey(day);
+          if (at <= now || h.doses[doseKey(m.id, dk, time)]) continue;
+          AysaAlarm.scheduleNag(`med:${m.id}:${dk}:${time}`, at, 'med', `Aysa · ${m.name}`, `Time for ${m.dose}${food}. Mark it taken in Aysa.`, `med:${m.id}:${dk}:${time}`);
         }
         continue;
       }

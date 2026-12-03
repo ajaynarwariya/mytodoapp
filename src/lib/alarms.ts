@@ -9,6 +9,11 @@ import { useHealth } from '../store/useHealth';
 export function applyAlarmEvents(): number {
   const events = AysaAlarm.takeEvents();
   for (const e of events) {
+    // Water snoozed from the notification: the app's own reminders wait until then too.
+    if (e.action === 'snooze' && e.chain === 'water' && e.until) {
+      useAysa.getState().setWaterSnooze(e.until);
+      continue;
+    }
     if (e.action !== 'done') continue;
     if (e.kind === 'water') {
       useAysa.getState().addGlass(e.at);

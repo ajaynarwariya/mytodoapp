@@ -15,8 +15,8 @@ export interface Settings {
   waterReminders: boolean;
   /** Water reminders ring like an alarm (full screen, until answered) instead of a notification. */
   waterAlarm: boolean;
-  /** Water notification comes back every 30 seconds until a glass is logged or it is snoozed. */
-  waterRepeat: boolean;
+  /** Water, medicine and task notifications come back every 30 seconds until done or snoozed. */
+  repeatReminders: boolean;
   /** Medicine reminders ring like an alarm. */
   medAlarm: boolean;
   waterIntervalMin: number;
@@ -45,6 +45,8 @@ export interface AysaState {
   autostartDone: boolean;
   /** Last eye-rest reminder, to avoid repeats. */
   lastEyeRestAt: number;
+  /** Water reminders are snoozed until this time (ms), from the app or the notification. 0 = not snoozed. */
+  waterSnoozeUntil: number;
 
   updateSettings: (patch: Partial<Settings>) => void;
   addGlass: (at?: number) => void;
@@ -53,6 +55,7 @@ export interface AysaState {
   setSleep: (day: string, entry: SleepEntry) => void;
   setAutostartDone: (v: boolean) => void;
   setLastEyeRestAt: (t: number) => void;
+  setWaterSnooze: (until: number) => void;
 }
 
 export const defaultSettings: Settings = {
@@ -63,7 +66,7 @@ export const defaultSettings: Settings = {
   glassMl: 250,
   waterReminders: true,
   waterAlarm: false,
-  waterRepeat: true,
+  repeatReminders: true,
   medAlarm: false,
   waterIntervalMin: 0, // 0 = Auto: spread the goal over the waking day
   theme: 'system',
@@ -85,10 +88,12 @@ export const useAysa = create<AysaState>()(
       sleep: {},
       autostartDone: false,
       lastEyeRestAt: 0,
+      waterSnoozeUntil: 0,
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      // A glass logged ends any water snooze.
       addGlass: (at = Date.now()) =>
-        set((s) => ({ water: [...s.water, at].sort((a, b) => a - b).slice(-MAX_WATER_ENTRIES) })),
+        set((s) => ({ water: [...s.water, at].sort((a, b) => a - b).slice(-MAX_WATER_ENTRIES), waterSnoozeUntil: 0 })),
       removeGlass: (at) =>
         set((s) => {
           const i = s.water.lastIndexOf(at);
@@ -108,6 +113,7 @@ export const useAysa = create<AysaState>()(
         }),
       setAutostartDone: (autostartDone) => set({ autostartDone }),
       setLastEyeRestAt: (lastEyeRestAt) => set({ lastEyeRestAt }),
+      setWaterSnooze: (waterSnoozeUntil) => set({ waterSnoozeUntil }),
     }),
     {
       name: 'aysa-v1',
@@ -120,6 +126,7 @@ export const useAysa = create<AysaState>()(
         sleep: s.sleep,
         autostartDone: s.autostartDone,
         lastEyeRestAt: s.lastEyeRestAt,
+        waterSnoozeUntil: s.waterSnoozeUntil,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AysaState>;

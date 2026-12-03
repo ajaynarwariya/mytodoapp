@@ -144,22 +144,28 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
+      {alarmAvailable ? (
+        <>
+          <SectionTitle>Keep reminding until done</SectionTitle>
+          <Card style={{ gap: space[3] }}>
+            <Row
+              title="Repeat every 30 seconds"
+              hint="Water, medicine and task notifications come back until you log the glass, mark the dose taken or tick the task, in Aysa. Or snooze them for 15 min, 30 min or 1 hour from the notification. They stop by themselves after 30 minutes."
+              right={<Toggle label="Repeat reminders every 30 seconds until done" value={s.repeatReminders} onChange={(repeatReminders) => update({ repeatReminders })} />}
+              last
+            />
+          </Card>
+        </>
+      ) : null}
+
       <SectionTitle>Water reminders</SectionTitle>
       <Card style={{ gap: space[4] }}>
         <Row
           title="Remind me to drink"
           hint="Only if I haven't logged a glass for a while"
           right={<Toggle label="Water reminders" value={s.waterReminders} onChange={(waterReminders) => update({ waterReminders })} />}
-          last={!alarmAvailable || s.waterAlarm}
+          last
         />
-        {alarmAvailable && !s.waterAlarm ? (
-          <Row
-            title="Keep reminding"
-            hint="Comes back every 30 seconds until you log a glass in Aysa, or snooze it (15 min, 30 min or 1 hour) from the notification"
-            right={<Toggle label="Keep reminding every 30 seconds" value={s.waterRepeat} onChange={(waterRepeat) => update({ waterRepeat })} />}
-            last
-          />
-        ) : null}
         <View style={{ gap: space[2], opacity: s.waterReminders ? 1 : 0.5 }}>
           <T v="label" color={c.muted}>
             GAP BETWEEN GLASSES
@@ -223,6 +229,11 @@ export default function SettingsScreen() {
           title="Night report"
           hint="45 minutes before bedtime, with a tip for tomorrow"
           right={<Toggle label="Night report" value={life.nightReport} onChange={(v) => life.setReports(life.morningPlan, v)} />}
+        />
+        <Row
+          title="Weekly summary"
+          hint="Sunday at 7 PM: water, steps, sleep, phone time, money and tasks for the week"
+          right={<Toggle label="Weekly summary" value={life.weeklyReport} onChange={life.setWeeklyReport} />}
         />
         <Row
           title="Night mode"

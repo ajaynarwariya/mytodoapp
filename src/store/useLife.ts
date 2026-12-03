@@ -13,6 +13,8 @@ export interface LifeState {
   nightMode: boolean;
   morningPlan: boolean;
   nightReport: boolean;
+  /** Sunday evening summary of the week. */
+  weeklyReport: boolean;
 
   setJournal: (day: string, text: string) => void;
   setWeeklyGoals: (g: WeeklyGoal[]) => void;
@@ -20,6 +22,7 @@ export interface LifeState {
   setQuietHours: (q: QuietWindow[]) => void;
   setNightMode: (v: boolean) => void;
   setReports: (morning: boolean, night: boolean) => void;
+  setWeeklyReport: (v: boolean) => void;
 }
 
 export const useLife = create<LifeState>()(
@@ -35,6 +38,7 @@ export const useLife = create<LifeState>()(
       nightMode: true,
       morningPlan: true,
       nightReport: true,
+      weeklyReport: true,
 
       setJournal: (day, text) =>
         set((s) => {
@@ -53,6 +57,7 @@ export const useLife = create<LifeState>()(
       setQuietHours: (quietHours) => set({ quietHours }),
       setNightMode: (nightMode) => set({ nightMode }),
       setReports: (morningPlan, nightReport) => set({ morningPlan, nightReport }),
+      setWeeklyReport: (weeklyReport) => set({ weeklyReport }),
     }),
     {
       name: 'aysa-life-v1',
@@ -66,6 +71,7 @@ export const useLife = create<LifeState>()(
         nightMode: s.nightMode,
         morningPlan: s.morningPlan,
         nightReport: s.nightReport,
+        weeklyReport: s.weeklyReport,
       }),
       merge: (persisted, current) => ({ ...current, ...((persisted ?? {}) as Partial<LifeState>) }),
     },

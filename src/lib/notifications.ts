@@ -7,7 +7,7 @@ import { afterQuiet, inQuietHours } from './insights';
 import { planWaterReminders, waterGapMin } from './schedule';
 import { useLife } from '../store/useLife';
 import { glassesToday, lastGlass } from './water';
-import type { Settings } from '../store/useAysa';
+import { useAysa, type Settings } from '../store/useAysa';
 
 export const WATER_CHANNEL = 'water';
 export const WATER_CATEGORY = 'water';
@@ -85,12 +85,12 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
   AysaAlarm.cancelKind('water:');
   // A repeating reminder stops once a glass is logged after it started (or reminders are turned off).
   const since = AysaAlarm.nagSince('water');
-  if (!settings.waterReminders || !settings.waterRepeat || settings.waterAlarm || (since > 0 && (lastGlass(water)?.getTime() ?? 0) >= since)) {
+  if (!settings.waterReminders || !settings.repeatReminders || settings.waterAlarm || (since > 0 && (lastGlass(water)?.getTime() ?? 0) >= since)) {
     AysaAlarm.stopNag('water');
   }
   if (!settings.waterReminders) return null;
   const asAlarm = settings.waterAlarm && alarmAvailable;
-  const repeat = !asAlarm && settings.waterRepeat !== false && alarmAvailable;
+  const repeat = !asAlarm && settings.repeatReminders !== false && alarmAvailable;
   if ((await getPermission()) !== 'granted') return null;
 
   const now = new Date();
@@ -105,6 +105,16 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
     lastDrink: lastGlass(water),
     windows: 2,
   });
+
+  // Snoozed: nothing before the snooze ends, then one reminder right at its end.
+  // (With repeating reminders the snoozed one is already booked by the phone, so it isn't added twice.)
+  const snoozeUntil = useAysa.getState().waterSnoozeUntil;
+  const snoozed = snoozeUntil > now.getTime();
+  if (snoozeUntil && !snoozed) useAysa.getState().setWaterSnooze(0); // ended while the app was closed
+  if (snoozed) {
+    for (let k = plan.length - 1; k >= 0; k--) if (plan[k].at.getTime() < snoozeUntil) plan.splice(k, 1);
+    if (!repeat) plan.unshift({ at: new Date(snoozeUntil), kind: 'nudge' });
+  }
 
   // Quiet hours: a reminder that falls inside one moves to its end (duplicates dropped).
   const quiet = useLife.getState().quietHours;
@@ -129,7 +139,7 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
       continue;
     }
     if (repeat) {
-      AysaAlarm.scheduleNag(`water:${r.at.getTime()}`, r.at, 'water', r.kind === 'morning' ? 'Aysa · Water' : 'Aysa · Drink water', body);
+      AysaAlarm.scheduleNag(`water:${r.at.getTime()}`, r.at, 'water', r.kind === 'morning' ? 'Aysa · Water' : 'Aysa · Drink water', body, 'water');
       continue;
     }
     await Notifications.scheduleNotificationAsync({
@@ -145,7 +155,24 @@ export async function rescheduleWater(settings: Settings, water: number[]): Prom
       },
     });
   }
-  return adjusted[0]?.at ?? null;
+  return snoozed && repeat ? new Date(snoozeUntil) : (adjusted[0]?.at ?? null);
+}
+
+/** Quiet water reminders for `mins` minutes, then remind again (from the Water card). 0 cancels the snooze. */
+export function snoozeWater(mins: number) {
+  const { settings, setWaterSnooze } = useAysa.getState();
+  if (!mins) {
+    setWaterSnooze(0);
+    AysaAlarm.stopNag('water');
+    return;
+  }
+  const until = Date.now() + mins * 60_000;
+  setWaterSnooze(until);
+  if (alarmAvailable && settings.repeatReminders && !settings.waterAlarm) {
+    AysaAlarm.snoozeNag('water', 'water', 'Aysa · Drink water', 'Snooze is over: time for a glass of water.', mins);
+  } else {
+    AysaAlarm.stopNag('water');
+  }
 }
 
 export async function sendTestReminder() {

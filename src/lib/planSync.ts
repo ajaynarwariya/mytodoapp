@@ -123,12 +123,25 @@ export async function rescheduleTasks(now = new Date()) {
   await Promise.all(all.filter((n) => n.content.data?.tag === TASK_TAG).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
   const today = dayKey(now);
   const until = now.getTime() + 30 * 86400_000;
-  for (const t of usePlan.getState().tasks) {
+  const tasks = usePlan.getState().tasks;
+  const repeat = useAysa.getState().settings.repeatReminders && alarmAvailable;
+
+  // A repeating task reminder stops once the task is done, deleted, or its reminder moved or switched off.
+  for (const chain of AysaAlarm.activeNags().filter((c) => c.startsWith('task:'))) {
+    const t = tasks.find((x) => x.id === chain.slice(5));
+    const at = t ? taskReminderTime(t, today) : null;
+    if (!repeat || !t || t.done || t.remindHow === 'alarm' || !at || at.getTime() > now.getTime()) AysaAlarm.stopNag(chain);
+  }
+
+  for (const t of tasks) {
     const at = taskReminderTime(t, today);
     if (!at || at.getTime() <= now.getTime() || at.getTime() > until) continue;
     const body = t.notes ? t.notes.slice(0, 120) : t.priority === 'high' ? 'High priority' : 'Time for this task';
     if (t.remindHow === 'alarm' && alarmAvailable) {
       AysaAlarm.schedule(`task:${t.id}:${at.getTime()}`, at, 'task', t.title, body, JSON.stringify({ taskId: t.id }));
+    } else if (repeat) {
+      // Keeps coming back every 30 seconds until the task is ticked done (or snoozed from the notification).
+      AysaAlarm.scheduleNag(`task:${t.id}:${at.getTime()}`, at, 'task', `Aysa · ${t.title}`, body, `task:${t.id}`);
     } else {
       await Notifications.scheduleNotificationAsync({
         content: { title: `Aysa · ${t.title}`, body, data: { tag: TASK_TAG, taskId: t.id } },

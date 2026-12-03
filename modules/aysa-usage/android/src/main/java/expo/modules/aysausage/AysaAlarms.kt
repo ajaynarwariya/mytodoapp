@@ -36,10 +36,10 @@ object AysaAlarms {
     Intent(ctx, AysaAlarmReceiver::class.java).setAction(ACTION_FIRE).putExtra("id", id)
 
   /** Rings at `at` (ms). `kind` is "water", "med" or "task"; `extra` is passed back with the button the person taps. */
-  fun schedule(ctx: Context, id: String, at: Long, kind: String, title: String, body: String, extra: String, style: String = "alarm", nagStart: Long = 0L) {
+  fun schedule(ctx: Context, id: String, at: Long, kind: String, title: String, body: String, extra: String, style: String = "alarm", nagStart: Long = 0L, chain: String = "") {
     val am = ctx.getSystemService(AlarmManager::class.java) ?: return
     val i = fireIntent(ctx, id).putExtra("kind", kind).putExtra("title", title).putExtra("body", body).putExtra("extra", extra)
-      .putExtra("style", style).putExtra("nagStart", nagStart)
+      .putExtra("style", style).putExtra("nagStart", nagStart).putExtra("chain", chain.ifEmpty { kind })
     val fire = PendingIntent.getBroadcast(ctx, id.hashCode(), i, FLAGS)
     val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: Intent()
     val show = PendingIntent.getActivity(ctx, id.hashCode(), launch, FLAGS)
@@ -73,6 +73,15 @@ object AysaAlarms {
     }
     ids.removeAll(gone.toSet())
     prefs(ctx).edit().putStringSet("ids", ids).apply()
+  }
+
+  /** Cancels the one alarm with exactly this id. */
+  fun cancelOne(ctx: Context, id: String) {
+    val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+    val pi = PendingIntent.getBroadcast(ctx, id.hashCode(), fireIntent(ctx, id), FLAGS)
+    am.cancel(pi)
+    pi.cancel()
+    forget(ctx, id)
   }
 
   fun forget(ctx: Context, id: String) {
@@ -176,8 +185,9 @@ object AysaAlarms {
   }
 
   // ---------- Repeating reminders ("nag") ----------
-  // A normal notification that comes back every 30 seconds until a glass is logged in the app
-  // (the app calls stopNag) or the person snoozes it from the notification. Stops by itself after 30 minutes.
+  // A normal notification that comes back every 30 seconds until the app stops it (glass logged, dose taken,
+  // task done) or the person snoozes it from the notification. Stops by itself after 30 minutes.
+  // Each reminder is a "chain": "water", "med:<id>:<day>:<time>" or "task:<id>", with its own notification.
 
   const val NAG_CHANNEL = "aysa_nag_v1"
   const val ACTION_NAG_SNOOZE = "expo.modules.aysausage.NAG_SNOOZE"
@@ -186,37 +196,48 @@ object AysaAlarms {
   private const val NAG_FOR_MS = 30 * 60_000L
   private val SNOOZES = listOf(15 to "Snooze 15 min", 30 to "30 min", 60 to "1 hour")
 
-  private fun nagNext(kind: String) = "${kind}nag:next"
+  private fun chainOf(src: Intent) = src.getStringExtra("chain") ?: src.getStringExtra("kind") ?: "water"
+  private fun nagNext(chain: String) = "nag:$chain"
+  private fun nagNotif(chain: String) = if (chain == "water") NAG_NOTIF else NAG_NOTIF + 1 + Math.floorMod(chain.hashCode(), 50_000)
+
+  private fun chains(ctx: Context): MutableSet<String> = HashSet(prefs(ctx).getStringSet("nagChains", emptySet()) ?: emptySet())
+  private fun saveChains(ctx: Context, set: Set<String>) = prefs(ctx).edit().putStringSet("nagChains", set).apply()
 
   private fun ensureNagChannel(ctx: Context) {
     if (Build.VERSION.SDK_INT < 26) return
     val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
     if (nm.getNotificationChannel(NAG_CHANNEL) != null) return
-    val ch = NotificationChannel(NAG_CHANNEL, "Water reminders (repeat until done)", NotificationManager.IMPORTANCE_HIGH).apply {
-      description = "Comes back every 30 seconds until you log a glass or snooze"
+    val ch = NotificationChannel(NAG_CHANNEL, "Reminders that repeat until done", NotificationManager.IMPORTANCE_HIGH).apply {
+      description = "Water, medicine and task reminders that come back every 30 seconds until you act or snooze"
       enableVibration(true)
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
     }
     nm.createNotificationChannel(ch)
   }
 
-  /** Since when the current reminder has been waiting (0 = none). A glass logged after this stops it. */
-  fun nagSince(ctx: Context, kind: String): Long = prefs(ctx).getLong("nagSince_$kind", 0L)
+  /** Since when this reminder has been waiting (0 = none). A glass logged after this stops the water one. */
+  fun nagSince(ctx: Context, chain: String): Long = prefs(ctx).getLong("nagSince_$chain", 0L)
+
+  /** Reminders that are repeating or snoozed right now. */
+  fun activeNags(ctx: Context): String = JSONArray(chains(ctx).toList()).toString()
 
   /** Shows the reminder and books the next one 30 seconds later. */
   fun nag(ctx: Context, src: Intent) {
     ensureNagChannel(ctx)
     val kind = src.getStringExtra("kind") ?: "water"
+    val chain = chainOf(src)
     val title = src.getStringExtra("title") ?: "Aysa"
     val body = src.getStringExtra("body") ?: ""
     val extra = src.getStringExtra("extra") ?: ""
     val now = System.currentTimeMillis()
     val start = src.getLongExtra("nagStart", 0L).takeIf { it > 0 } ?: now
-    if (nagSince(ctx, kind) == 0L) prefs(ctx).edit().putLong("nagSince_$kind", start).apply()
+    if (nagSince(ctx, chain) == 0L) prefs(ctx).edit().putLong("nagSince_$chain", start).apply()
+    saveChains(ctx, chains(ctx).apply { add(chain) })
     if (now - start > NAG_FOR_MS) return // 30 minutes without an answer: leave the last one showing and stop
+    val id = nagNotif(chain)
     val icon = ctx.resources.getIdentifier("notification_icon", "drawable", ctx.packageName).takeIf { it != 0 }
       ?: android.R.drawable.ic_dialog_info
-    val open = PendingIntent.getActivity(ctx, NAG_NOTIF, openAppIntent(ctx, kind), FLAGS)
+    val open = PendingIntent.getActivity(ctx, id, openAppIntent(ctx, kind), FLAGS)
     val b = NotificationCompat.Builder(ctx, NAG_CHANNEL)
       .setSmallIcon(icon)
       .setContentTitle(title)
@@ -228,40 +249,50 @@ object AysaAlarms {
       .setAutoCancel(true)
       .setOnlyAlertOnce(false) // sound and vibrate every time it comes back
     SNOOZES.forEachIndexed { n, (mins, label) ->
-      val i = Intent(ctx, AysaAlarmReceiver::class.java).setAction(ACTION_NAG_SNOOZE).putExtras(src).putExtra("mins", mins)
-      b.addAction(0, label, PendingIntent.getBroadcast(ctx, NAG_NOTIF + 1 + n, i, FLAGS))
+      val i = Intent(ctx, AysaAlarmReceiver::class.java).setAction(ACTION_NAG_SNOOZE).putExtras(src).putExtra("chain", chain).putExtra("mins", mins)
+      // Request codes are spread per chain so each notification keeps its own buttons.
+      b.addAction(0, label, PendingIntent.getBroadcast(ctx, id * 4 + 1 + n, i, FLAGS))
     }
     try {
-      ctx.getSystemService(NotificationManager::class.java)?.notify(NAG_NOTIF, b.build())
+      ctx.getSystemService(NotificationManager::class.java)?.notify(id, b.build())
     } catch (e: SecurityException) {
       return
     }
-    schedule(ctx, nagNext(kind), now + NAG_EVERY_MS, kind, title, body, extra, "nag", start)
+    schedule(ctx, nagNext(chain), now + NAG_EVERY_MS, kind, title, body, extra, "nag", start, chain)
   }
 
-  /** A snooze button: quiet now, then start reminding again after the chosen minutes. */
+  /** Snooze: quiet now, then start reminding again after `mins`. Used by the notification buttons and the app. */
+  fun snoozeChain(ctx: Context, chain: String, kind: String, title: String, body: String, extra: String, mins: Int) {
+    val now = System.currentTimeMillis()
+    val at = now + mins * 60_000L
+    ctx.getSystemService(NotificationManager::class.java)?.cancel(nagNotif(chain))
+    cancelOne(ctx, nagNext(chain))
+    // Water: the regular reminders wait too; the app plans them again after the snooze.
+    if (chain == "water") cancelKind(ctx, "water:")
+    // Anything logged from now on (a glass, the dose, the task) cancels the snoozed reminder too.
+    prefs(ctx).edit().putLong("nagSince_$chain", now).apply()
+    saveChains(ctx, chains(ctx).apply { add(chain) })
+    schedule(ctx, nagNext(chain), at, kind, title, body, extra, "nag", at, chain)
+    record(ctx, kind, "snooze", extra, chain, at)
+  }
+
   fun snoozeNag(ctx: Context, src: Intent) {
-    val kind = src.getStringExtra("kind") ?: "water"
-    val mins = src.getIntExtra("mins", 15)
-    val at = System.currentTimeMillis() + mins * 60_000L
-    ctx.getSystemService(NotificationManager::class.java)?.cancel(NAG_NOTIF)
-    cancelKind(ctx, "${kind}nag:")
-    // A glass logged from now on cancels the snoozed reminder too.
-    prefs(ctx).edit().putLong("nagSince_$kind", System.currentTimeMillis()).apply()
-    schedule(ctx, nagNext(kind), at, kind, src.getStringExtra("title") ?: "Aysa", src.getStringExtra("body") ?: "", src.getStringExtra("extra") ?: "", "nag", at)
-    record(ctx, kind, "snooze", src.getStringExtra("extra") ?: "")
+    snoozeChain(ctx, chainOf(src), src.getStringExtra("kind") ?: "water", src.getStringExtra("title") ?: "Aysa",
+      src.getStringExtra("body") ?: "", src.getStringExtra("extra") ?: "", src.getIntExtra("mins", 15))
   }
 
-  /** Stops the repeating reminder (a glass was logged, or reminders were turned off). */
-  fun stopNag(ctx: Context, kind: String) {
-    cancelKind(ctx, "${kind}nag:")
-    ctx.getSystemService(NotificationManager::class.java)?.cancel(NAG_NOTIF)
-    prefs(ctx).edit().remove("nagSince_$kind").apply()
+  /** Stops a repeating (or snoozed) reminder: the glass was logged, the dose taken, the task done, or reminders turned off. */
+  fun stopNag(ctx: Context, chain: String) {
+    cancelOne(ctx, nagNext(chain))
+    ctx.getSystemService(NotificationManager::class.java)?.cancel(nagNotif(chain))
+    prefs(ctx).edit().remove("nagSince_$chain").apply()
+    saveChains(ctx, chains(ctx).apply { remove(chain) })
   }
 
-  private fun record(ctx: Context, kind: String, action: String, extra: String) {
+  private fun record(ctx: Context, kind: String, action: String, extra: String, chain: String = kind, until: Long = 0L) {
     val arr = try { JSONArray(prefs(ctx).getString("events", "[]")) } catch (e: Exception) { JSONArray() }
-    arr.put(JSONObject().put("kind", kind).put("action", action).put("extra", extra).put("at", System.currentTimeMillis()))
+    arr.put(JSONObject().put("kind", kind).put("action", action).put("extra", extra).put("at", System.currentTimeMillis())
+      .put("chain", chain).put("until", until))
     prefs(ctx).edit().putString("events", arr.toString()).apply()
   }
 

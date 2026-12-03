@@ -8,6 +8,7 @@ import { goalProgress, nextDue } from './money/plans';
 import { formatDuration } from './phone';
 import { bestStreak, currentStreak, focusMinutesOn } from './plan';
 import { addDays, atClock, aysaDayKey, dayKey } from './schedule';
+import { nextSundayAt, weeklySummaryText } from './weekly';
 import { useAysa } from '../store/useAysa';
 import { useHealth } from '../store/useHealth';
 import { useLife } from '../store/useLife';
@@ -143,6 +144,16 @@ export async function rescheduleReports(now = new Date()) {
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: REPORT_CHANNEL },
       });
     }
+  }
+
+  // Sunday 7 PM: the week (Monday to Sunday) in one notification. Re-written on every check, so the numbers stay fresh.
+  if (life.weeklyReport) {
+    const at = nextSundayAt(now, 19);
+    const days = await collectDays(dayKey(at), 7);
+    await Notifications.scheduleNotificationAsync({
+      content: { title: 'Aysa · Your week 📊', body: weeklySummaryText(days), data: { tag: REPORT_TAG, kind: 'week' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: REPORT_CHANNEL },
+    });
   }
 }
 

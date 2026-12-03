@@ -63,6 +63,7 @@ export function useHydrated() {
 export function useReminderSync(enabled: boolean) {
   const settings = useAysa((s) => s.settings);
   const water = useAysa((s) => s.water);
+  const waterSnoozeUntil = useAysa((s) => s.waterSnoozeUntil);
   const setNext = useNextReminder((s) => s.set);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -93,7 +94,7 @@ export function useReminderSync(enabled: boolean) {
   useEffect(() => {
     if (enabled) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, settings, water]);
+  }, [enabled, settings, water, waterSnoozeUntil]);
 
   // The Android blocker follows rule changes, focus sessions and bed/wake times.
   const blockRules = useBlock((s) => s.rules);
@@ -112,7 +113,7 @@ export function useReminderSync(enabled: boolean) {
     if (!enabled) return;
     const id = setTimeout(() => rescheduleHealth().catch(() => {}), 500);
     return () => clearTimeout(id);
-  }, [enabled, medicines, doses, meals, appointments]);
+  }, [enabled, medicines, doses, meals, appointments, settings.medAlarm, settings.repeatReminders]);
 
   // Task reminders follow the task list.
   const tasks = usePlan((s) => s.tasks);
@@ -120,7 +121,17 @@ export function useReminderSync(enabled: boolean) {
     if (!enabled) return;
     const id = setTimeout(() => rescheduleTasks().catch(() => {}), 500);
     return () => clearTimeout(id);
-  }, [enabled, tasks]);
+  }, [enabled, tasks, settings.repeatReminders]);
+
+  // Morning plan, night report and weekly summary follow their switches.
+  const morningPlan = useLife((s) => s.morningPlan);
+  const nightReport = useLife((s) => s.nightReport);
+  const weeklyReport = useLife((s) => s.weeklyReport);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setTimeout(() => rescheduleReports().catch(() => {}), 500);
+    return () => clearTimeout(id);
+  }, [enabled, morningPlan, nightReport, weeklyReport]);
 
   useEffect(() => {
     if (!enabled) return;
