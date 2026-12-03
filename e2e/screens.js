@@ -47,8 +47,20 @@ function overlaps() {
   const all = [...document.querySelectorAll('div,span')];
   const order = new Map(all.map((e, i) => [e, i]));
   const shown = (e) => { const cs = getComputedStyle(e); return cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05 && cs.display !== 'none'; };
+  // The part of an element still visible inside the lists it scrolls in (text scrolled out of view doesn't count).
+  const inView = (e) => {
+    const r = e.getBoundingClientRect();
+    let [l, t, rt, b] = [r.left, r.top, r.right, r.bottom];
+    for (let a = e.parentElement; a; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowY === 'visible' && cs.overflowX === 'visible') continue;
+      const q = a.getBoundingClientRect();
+      [l, t, rt, b] = [Math.max(l, q.left), Math.max(t, q.top), Math.min(rt, q.right), Math.min(b, q.bottom)];
+    }
+    return { left: l, top: t, right: rt, bottom: b, width: Math.max(0, rt - l), height: Math.max(0, b - t) };
+  };
   const texts = all.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1) && shown(e))
-    .map((e) => ({ e, r: e.getBoundingClientRect(), t: e.textContent.trim().slice(0, 30) })).filter((x) => x.r.width > 2 && x.r.height > 2);
+    .map((e) => ({ e, r: inView(e), t: e.textContent.trim().slice(0, 30) })).filter((x) => x.r.width > 2 && x.r.height > 2);
   const boxes = all.filter((e) => {
     const cs = getComputedStyle(e);
     const bg = cs.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
