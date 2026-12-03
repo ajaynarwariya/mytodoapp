@@ -3,6 +3,7 @@ import { Check, ChevronRight, Flame, Trash2, Wind } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { askNumber } from './NumberPrompt';
 import { EmptyState } from './EmptyState';
 import { Confetti } from './motion';
 import { ProgressRing } from './ProgressRing';
@@ -367,8 +368,8 @@ export function FocusSection() {
         </T>
       </Card>
       <Card>
-        <Row title="Focus length" right={<Stepper label="focus minutes" value={`${focusMinutes} min`} onMinus={() => setFocusLengths(Math.max(10, focusMinutes - 5), breakMinutes)} onPlus={() => setFocusLengths(Math.min(90, focusMinutes + 5), breakMinutes)} />} />
-        <Row title="Break length" right={<Stepper label="break minutes" value={`${breakMinutes} min`} onMinus={() => setFocusLengths(focusMinutes, Math.max(1, breakMinutes - 1))} onPlus={() => setFocusLengths(focusMinutes, Math.min(30, breakMinutes + 1))} />} last />
+        <Row title="Focus length" right={<Stepper label="focus minutes" value={`${focusMinutes} min`} onMinus={() => setFocusLengths(Math.max(10, focusMinutes - 5), breakMinutes)} onPlus={() => setFocusLengths(Math.min(90, focusMinutes + 5), breakMinutes)} onPressValue={() => askNumber({ title: 'Focus length', value: focusMinutes, min: 10, max: 90, unit: 'minutes' }).then((n) => n != null && setFocusLengths(n, breakMinutes))} />} />
+        <Row title="Break length" right={<Stepper label="break minutes" value={`${breakMinutes} min`} onMinus={() => setFocusLengths(focusMinutes, Math.max(1, breakMinutes - 1))} onPlus={() => setFocusLengths(focusMinutes, Math.min(30, breakMinutes + 1))} onPressValue={() => askNumber({ title: 'Break length', value: breakMinutes, min: 1, max: 30, unit: 'minutes' }).then((n) => n != null && setFocusLengths(focusMinutes, n))} />} last />
       </Card>
     </>
   );

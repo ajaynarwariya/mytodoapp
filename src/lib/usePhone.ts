@@ -66,13 +66,17 @@ export interface DayUsage {
   events: ScreenEvent[];
 }
 
-/** App usage and screen events between `from` and `to` (a range still running stops at now). */
-export function useRangeUsage(from: number, to: number, enabled: boolean) {
+/**
+ * App usage and screen events between `from` and `to` (a range still running stops at now).
+ * With `sameAs`, only as much of the range as the period starting at `sameAs` has run so far,
+ * so "today until now" is compared with "yesterday until the same time".
+ */
+export function useRangeUsage(from: number, to: number, enabled: boolean, sameAs?: number) {
   const [data, setData] = useState<DayUsage | null>(null);
   const [loading, setLoading] = useState(false);
   const load = useCallback(() => {
     if (!enabled) return;
-    const end = Math.min(to, Date.now());
+    const end = Math.min(to, Date.now(), sameAs != null ? from + (Date.now() - sameAs) : Infinity);
     if (end <= from) {
       setData({ apps: [], events: [], totalMs: 0 });
       return;
@@ -82,7 +86,7 @@ export function useRangeUsage(from: number, to: number, enabled: boolean) {
       .then(([apps, events]) => setData({ apps, events, totalMs: apps.reduce((n, a) => n + a.totalMs, 0) }))
       .catch(() => setData({ apps: [], events: [], totalMs: 0 }))
       .finally(() => setLoading(false));
-  }, [from, to, enabled]);
+  }, [from, to, enabled, sameAs]);
   useFocusEffect(load);
   return { data, loading, reload: load };
 }

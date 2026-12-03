@@ -24,8 +24,10 @@ export default function Phone() {
   const [anchor, setAnchor] = useState(() => new Date());
   const { from, to } = periodBounds(period, anchor);
   const prev = periodBounds(period, shiftPeriod(period, anchor, -1));
+  const running = isRunning(to);
   const { data, loading } = useRangeUsage(from, to, allowed);
-  const { data: other } = useRangeUsage(prev.from, prev.to, allowed);
+  // While today (or this week) is still going, compare with the same stretch of the one before.
+  const { data: other } = useRangeUsage(prev.from, prev.to, allowed, running ? from : undefined);
   const week = useWeekTotals(allowed, 14);
   const [tab, setTab] = useState<'usage' | 'limits'>('usage');
   const [serviceOn, setServiceOn] = useState(() => AysaBlocker.isServiceEnabled());
@@ -33,12 +35,13 @@ export default function Phone() {
 
   if (!status) return <Screen>{null}</Screen>;
 
-  const thisOne = periodBounds(period, new Date()).from === from;
-  const before = period === 'day' ? (thisOne ? 'yesterday' : 'the day before') : thisOne ? 'last week' : 'the week before';
+  const before =
+    period === 'day' ? (running ? 'yesterday by this time' : 'the day before') : running ? 'last week by this time' : 'the week before';
   // Android keeps detailed app use for about a week, so older days come back empty.
   const tooOld = to < periodBounds('day', new Date()).from - 7 * 86_400_000;
   const unlocks = data ? countUnlocks(data.events, from, to) : 0;
   const diff = data && other ? data.totalMs - other.totalMs : 0;
+  const empty = !!data && data.totalMs === 0;
   const max = data?.apps[0]?.totalMs ?? 1;
 
   return (
@@ -85,6 +88,10 @@ export default function Phone() {
           <Card style={styles.summary}>
             {loading && !data ? (
               <ActivityIndicator color={c.brand} />
+            ) : empty && tooOld ? (
+              <T v="body" color={c.muted} style={{ flex: 1 }}>
+                Nothing to show for this {period}. Android keeps app use for about a week, so older days are cleared.
+              </T>
             ) : (
               <>
                 <View style={styles.stat}>
@@ -92,7 +99,7 @@ export default function Phone() {
                     SCREEN TIME
                   </T>
                   <T v="display">{formatDuration(data?.totalMs ?? 0)}</T>
-                  {other ? (
+                  {other && !empty && other.totalMs > 0 ? (
                     <T v="caption" color={c.muted}>
                       {Math.abs(diff) < 5 * 60_000
                         ? `About the same as ${before}`
@@ -122,7 +129,7 @@ export default function Phone() {
                 lowerIsBetter
                 ranges={[7, 14]}
                 short={(h) => `${Math.round(h * 10) / 10}h`}
-                long={(h) => formatDuration(h * 3_600_000)}
+                long={(h) => (h >= 10 ? `${Math.round(h)}h` : formatDuration(h * 3_600_000).replace(/ min$/, 'm'))}
               />
             </>
           ) : null}
@@ -131,7 +138,7 @@ export default function Phone() {
           <Card style={{ paddingVertical: 0 }}>
             {data && data.apps.length === 0 ? (
               <T v="body" color={c.muted} style={{ paddingVertical: space[4] }}>
-                {tooOld ? 'Android keeps app use for about a week, so this is too far back.' : 'No app use recorded yet.'}
+                {tooOld ? 'Too far back: Android keeps about a week.' : 'No app use recorded yet.'}
               </T>
             ) : (
               (data?.apps ?? []).slice(0, 15).map((a, i, arr) => (
@@ -143,6 +150,10 @@ export default function Phone() {
       )}
     </Screen>
   );
+}
+
+function isRunning(end: number) {
+  return Date.now() < end;
 }
 
 function AppRow({ app, max, last }: { app: AppUsage; max: number; last: boolean }) {

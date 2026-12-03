@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Image, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 
+import { askNumber } from './NumberPrompt';
 import { Button, Card, Chips, Row, SectionTitle, Stepper, T, Toggle } from './ui';
 import type { AppUsage } from '../../modules/aysa-usage';
 import { AysaBlocker, blockerAvailable } from '../../modules/aysa-usage/blocker';
@@ -210,6 +211,11 @@ function AppLimitRow({
             value={limit === 0 ? 'Only bed/focus' : formatDuration(limit * 60_000)}
             onMinus={() => onChange({ limit: Math.max(0, limit - 15) })}
             onPlus={() => onChange({ limit: Math.min(600, limit + 15) })}
+            onPressValue={() =>
+              askNumber({ title: `Daily limit for ${usage?.label ?? 'this app'}`, value: limit || 15, min: 1, max: 600, unit: 'minutes' }).then(
+                (n) => n != null && onChange({ limit: n }),
+              )
+            }
           />
         </View>
       ) : null}

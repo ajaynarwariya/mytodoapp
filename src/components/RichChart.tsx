@@ -109,7 +109,8 @@ export function RichChart({
       <T v="caption" color={c.muted} numberOfLines={1}>
         {label}
       </T>
-      <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+      {/* Long values ("5h 18m", "₹12,400") start smaller so they fit a narrow box on every phone. */}
+      <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={value.length > 5 && { fontSize: 17, lineHeight: 27 }}>
         {value}
       </T>
       {sub ? (
