@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Bounce, Confetti, DropFall } from './motion';
 
-import { ProgressRing } from './ProgressRing';
+import { WaterFill } from './WaterFill';
 import { Button, Card, T } from './ui';
 import { formatTime } from '../lib/schedule';
 import { useNextReminder } from '../lib/useReminderSync';
@@ -39,7 +39,7 @@ export function WaterCard({ big = false }: { big?: boolean }) {
   return (
     <Card style={big ? styles.bigCard : styles.card}>
       <View>
-        <ProgressRing size={big ? 200 : 112} stroke={big ? 16 : 10} progress={count / goal}>
+        <WaterFill size={big ? 200 : 116} progress={count / goal}>
           <Bounce trigger={count}>
             <T v={big ? 'display' : 'stat'} style={{ textAlign: 'center' }}>
               {count}
@@ -48,7 +48,7 @@ export function WaterCard({ big = false }: { big?: boolean }) {
           <T v="caption" color={c.muted}>
             of {goal} glasses
           </T>
-        </ProgressRing>
+        </WaterFill>
         <DropFall run={drops} color="#22c3ff" />
       </View>
       <View style={[styles.info, big && { alignItems: 'center' }]}>
