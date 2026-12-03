@@ -56,6 +56,7 @@ export interface AysaState {
   removeGlass: (at: number) => void;
   setOnboarded: () => void;
   setSleep: (day: string, entry: SleepEntry) => void;
+  deleteSleep: (day: string) => void;
   setAutostartDone: (v: boolean) => void;
   setLastEyeRestAt: (t: number) => void;
   setWaterSnooze: (until: number) => void;
@@ -107,6 +108,12 @@ export const useAysa = create<AysaState>()(
           return { water };
         }),
       setOnboarded: () => set({ onboarded: true }),
+      deleteSleep: (day) =>
+        set((s) => {
+          const sleep = { ...s.sleep };
+          delete sleep[day];
+          return { sleep };
+        }),
       setSleep: (day, entry) =>
         set((s) => {
           // Keep about a year of nights.

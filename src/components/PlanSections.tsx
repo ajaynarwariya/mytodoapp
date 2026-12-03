@@ -390,18 +390,24 @@ export function MoodSection() {
   const moods = usePlan((s) => s.moods);
   const setMood = usePlan((s) => s.setMood);
   const today = useToday();
-  const entry = moods[today];
-  const [note, setNote] = useState(entry?.note ?? '');
+  // The day being filled in: today, or a day this week you forgot (tap it below).
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked ?? today;
+  const entry = moods[day];
+  const [draft, setDraft] = useState<{ day: string; text: string } | null>(null);
+  const note = draft?.day === day ? draft.text : (entry?.note ?? '');
+  const setNote = (text: string) => setDraft({ day, text });
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(new Date(`${today}T12:00:00`), i - 6);
-    return { d, m: moods[dayKey(d)]?.mood };
+    return { d, key: dayKey(d), m: moods[dayKey(d)]?.mood };
   });
+  const dayWord = day === today ? 'today' : day === week[5].key ? 'yesterday' : `on ${new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}`;
   const lowDays = week.filter((w) => w.m && w.m <= 2).length;
 
   return (
     <>
       <Card style={{ gap: space[3] }}>
-        <T v="title">How are you feeling today?</T>
+        <T v="title">{day === today ? 'How are you feeling today?' : `How did you feel ${dayWord}?`}</T>
         <View style={styles.faces}>
           {MOODS.map((m) => {
             const on = entry?.mood === m.v;
@@ -411,7 +417,7 @@ export function MoodSection() {
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={m.label}
-                onPress={() => setMood(today, { mood: m.v, note, at: Date.now() })}
+                onPress={() => setMood(day, { mood: m.v, note, at: Date.now() })}
                 style={[styles.face, { borderColor: on ? c.brand : c.line, backgroundColor: on ? c.brandTint : 'transparent' }]}
               >
                 <T v="display" style={{ fontSize: 28, lineHeight: 34 }}>
@@ -428,24 +434,38 @@ export function MoodSection() {
           accessibilityLabel="Mood note"
           value={note}
           onChangeText={setNote}
-          onEndEditing={() => entry && setMood(today, { ...entry, note })}
-          onBlur={() => entry && setMood(today, { ...entry, note })}
-          placeholder="What made today good or hard? (optional)"
+          onEndEditing={() => entry && setMood(day, { ...entry, note })}
+          onBlur={() => entry && setMood(day, { ...entry, note })}
+          placeholder={`What made ${day === today ? 'today' : 'that day'} good or hard? (optional)`}
           placeholderTextColor={c.muted}
           style={[type.body, styles.input, { color: c.ink, borderColor: c.line }]}
         />
       </Card>
 
       <SectionTitle>This week</SectionTitle>
+      <T v="caption" color={c.muted}>
+        Forgot a day? Tap it to fill it in.
+      </T>
       <Card style={styles.weekMoods}>
-        {week.map((w, i) => (
-          <View key={i} style={{ alignItems: 'center', gap: space[1], flex: 1 }}>
-            <T v="stat">{w.m ? MOODS[w.m - 1].face : '·'}</T>
-            <T v="label" color={i === 6 ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {i === 6 ? 'Today' : w.d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
-            </T>
-          </View>
-        ))}
+        {week.map((w, i) => {
+          const on = w.key === day;
+          const name = i === 6 ? 'Today' : w.d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3);
+          return (
+            <Pressable
+              key={w.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${i === 6 ? 'Today' : w.d.toLocaleDateString(undefined, { weekday: 'long' })}: ${w.m ? MOODS[w.m - 1].label : 'not filled in'}`}
+              onPress={() => setPicked(i === 6 ? null : w.key)}
+              style={[styles.weekDay, on && { backgroundColor: c.brandTint }]}
+            >
+              <T v="stat">{w.m ? MOODS[w.m - 1].face : '·'}</T>
+              <T v="label" color={on ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {name}
+              </T>
+            </Pressable>
+          );
+        })}
       </Card>
       {lowDays >= 3 ? (
         <Card style={{ backgroundColor: c.brandTint, borderColor: c.brandTint }}>
@@ -483,5 +503,6 @@ const styles = StyleSheet.create({
   weekDot: { width: 14, height: 14, borderRadius: 7 },
   faces: { flexDirection: 'row', gap: space[2], justifyContent: 'space-between' },
   face: { flex: 1, alignItems: 'center', paddingVertical: space[2], borderWidth: 1, borderRadius: radius.md },
-  weekMoods: { flexDirection: 'row' },
+  weekMoods: { flexDirection: 'row', paddingHorizontal: space[2] },
+  weekDay: { alignItems: 'center', gap: space[1], flex: 1, paddingVertical: space[2], borderRadius: radius.md },
 });

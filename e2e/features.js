@@ -1,5 +1,5 @@
 // Checks every feature added since version 1.3.0 by using the app like a person would, with pass/fail lines:
-// Money day filter and daily list, Meals (what I ate, own meal times), Phone Day/Week filter, typed limits and focus lengths, the Today sky,
+// Money day filter and daily list, Meals (what I ate, own meal times), fixing Sleep nights, filling in a missed Mood, Phone Day/Week filter, typed limits and focus lengths, the Today sky,
 // Health sections, Sleep history, water snooze and the new settings.
 // Run with the web dev server on port 8098:  npx expo start --web --port 8098   then   node e2e/features.js
 // On the web there is no Android usage data, so the Phone checks use made-up screen time (see fakeUsage).
@@ -400,6 +400,88 @@ const disabled = async (loc) => (await loc.getAttribute('aria-disabled')) === 't
       check('Meals: removing your own meal takes it off the list', (await p.getByRole('checkbox', { name: 'Evening tea eaten' }).count()) === 0);
       check('Meals: no page errors', p.errs.length === 0, p.errs.join(' | '));
       await p.screenshot({ path: path.join(OUT, 'features_meals.png'), fullPage: true });
+      await p.context().close();
+    }
+
+    // ======================= SLEEP: add a missed night, fix or delete a night =======================
+    {
+      const night = (bed, wake, confirmed = true) => ({ start: D(bed), end: D(wake), confirmed, source: 'guess' });
+      const sleep = {
+        '2026-12-03': night('2026-12-02T23:10:00', '2026-12-03T06:50:00'),
+        '2026-12-01': night('2026-11-30T23:30:00', '2026-12-01T07:00:00', false),
+        '2026-11-30': night('2026-11-29T22:45:00', '2026-11-30T06:30:00'),
+      };
+      const p = await open(b, { store: { 'aysa-v1': aysa({ sleep }) } });
+      await go(p, '/sleep');
+      let t = await text(p);
+      check('Sleep: page says you can tap a night to fix it', t.includes('Tap a night to fix its times or delete it'));
+      check('Sleep: starts with 3 nights', t.includes('3 nights'));
+      await p.getByRole('button', { name: 'Add a missed night' }).click();
+      await settle(p, 600);
+      t = await text(p);
+      check('Sleep: adding picks the most recent missed night (woke up Wed 2 Dec)', /Woke up on\s*(Wed, Dec 2|Wed, 2 Dec)/.test(t));
+      check('Sleep: a new night starts at your usual times', (await p.getByRole('button', { name: /^bedtime: 11:00 PM/ }).count()) === 1 && (await p.getByRole('button', { name: /^woke up: 7:00 AM/ }).count()) === 1);
+      check('Sleep: shows how long the night is', t.includes('of sleep'));
+      await p.getByRole('button', { name: 'Save', exact: true }).click();
+      await settle(p, 600);
+      t = await text(p);
+      check('Sleep: the missed night is added', t.includes('4 nights') && (await p.getByRole('button', { name: /^(Wed, Dec 2|Wed, 2 Dec):/ }).count()) === 1);
+
+      await p.getByRole('button', { name: /^(Mon, Nov 30|Mon, 30 Nov):/ }).click();
+      await settle(p, 600);
+      check('Sleep: tapping a night opens its times', (await text(p)).includes('Night before'));
+      await p.getByRole('button', { name: 'Increase bedtime' }).click();
+      await p.getByRole('button', { name: 'Increase woke up' }).click();
+      await settle(p, 300);
+      await p.getByRole('button', { name: 'Save', exact: true }).click();
+      await settle(p, 600);
+      check('Sleep: a fixed night keeps the new times (11:00 PM → 6:45 AM)', (await p.getByRole('button', { name: /^(Mon, Nov 30|Mon, 30 Nov):.*11:00 PM to 6:45 AM/ }).count()) === 1);
+
+      await p.getByRole('button', { name: /^(Tue, Dec 1|Tue, 1 Dec):/ }).click();
+      await settle(p, 600);
+      check('Sleep: a guessed night can be deleted', (await p.getByRole('button', { name: 'Delete', exact: true }).count()) === 1);
+      await p.getByRole('button', { name: 'Delete', exact: true }).click();
+      await settle(p, 600);
+      t = await text(p);
+      check('Sleep: deleting removes the night', t.includes('3 nights') && (await p.getByRole('button', { name: /^(Tue, Dec 1|Tue, 1 Dec):/ }).count()) === 0);
+
+      await p.getByRole('button', { name: /^(Thu, Dec 3|Thu, 3 Dec):/ }).click();
+      await settle(p, 600);
+      check('Sleep: last night can be fixed but not deleted (it would be guessed again)', (await p.getByRole('button', { name: 'Delete', exact: true }).count()) === 0 && (await text(p)).includes('Night before'));
+      await p.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await settle(p, 400);
+      check('Sleep: Cancel closes without changes', !(await text(p)).includes('Night before'));
+
+      await go(p, '/sleep');
+      check('Sleep: changes are kept after reopening', (await text(p)).includes('3 nights') && (await p.getByRole('button', { name: /^(Wed, Dec 2|Wed, 2 Dec):/ }).count()) === 1);
+      check('Sleep: no page errors', p.errs.length === 0, p.errs.join(' | '));
+      await p.screenshot({ path: path.join(OUT, 'features_sleep.png'), fullPage: true });
+      await p.context().close();
+    }
+
+    // ======================= MOOD: fill in a day you forgot =======================
+    {
+      const p = await open(b, { store: { 'aysa-v1': aysa() } });
+      await go(p, '/plan');
+      await p.getByRole('tab', { name: 'Mood' }).click();
+      await settle(p, 800);
+      check('Mood: asks about today first', (await text(p)).includes('How are you feeling today?'));
+      await p.getByRole('button', { name: 'Wednesday: not filled in' }).click();
+      await settle(p, 500);
+      check('Mood: tapping yesterday asks about yesterday', (await text(p)).includes('How did you feel yesterday?'));
+      await p.getByRole('radio', { name: 'Good' }).click();
+      await settle(p, 500);
+      check('Mood: yesterday’s mood is saved on yesterday', (await p.getByRole('button', { name: 'Wednesday: Good' }).count()) === 1);
+      check('Mood: today is left as it was', (await p.getByRole('button', { name: 'Today: not filled in' }).count()) === 1);
+      await p.getByRole('button', { name: 'Monday: not filled in' }).click();
+      await settle(p, 500);
+      check('Mood: an older day says its name', (await text(p)).includes('How did you feel on Monday?'));
+      await p.getByRole('button', { name: 'Today: not filled in' }).click();
+      await settle(p, 500);
+      await p.getByRole('radio', { name: 'Great' }).click();
+      await settle(p, 500);
+      check('Mood: back on today, today’s mood saves on today', (await p.getByRole('button', { name: 'Today: Great' }).count()) === 1 && (await p.getByRole('button', { name: 'Wednesday: Good' }).count()) === 1);
+      check('Mood: no page errors', p.errs.length === 0, p.errs.join(' | '));
       await p.context().close();
     }
 

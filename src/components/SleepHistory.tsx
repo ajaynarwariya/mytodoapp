@@ -1,9 +1,13 @@
-import { BedDouble, Clock3, Moon, Sunrise } from 'lucide-react-native';
+import { BedDouble, CalendarDays, Clock3, Moon, Plus, Sunrise } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Dropdown } from './Dropdown';
 import { RichChart } from './RichChart';
-import { Button, Card, Chips, SectionTitle, T } from './ui';
+import { Button, Card, Chips, SectionTitle, Stepper, T } from './ui';
+import { canPick, pickTimeOf } from '../lib/pickers';
+import { nightWindow } from '../lib/sleep';
+import { missingMornings, nightProblem, nudge, usualNight } from '../lib/sleepEdit';
 import { formatClock, formatTime } from '../lib/schedule';
 import { formatHours, monthlyHours, nightlyHours, plannedHours, recentNights, sleepRhythm } from '../lib/sleepStats';
 import { useAysa } from '../store/useAysa';
@@ -19,6 +23,40 @@ export function SleepHistory() {
   const settings = useAysa((s) => s.settings);
   const [rhythmDays, setRhythmDays] = useState(7);
   const [shown, setShown] = useState(PAGE);
+  // The night being added or fixed (filed under the morning you woke up).
+  const [edit, setEdit] = useState<{ key: string; start: number; end: number; isNew: boolean } | null>(null);
+  const setSleep = useAysa((s) => s.setSleep);
+  const deleteSleep = useAysa((s) => s.deleteSleep);
+  const [lastKey] = useState(() => nightWindow(settings, new Date()).morningKey);
+  const missing = edit?.isNew ? missingMornings(sleep, new Date(`${lastKey}T12:00:00`), 30) : [];
+  const startAdd = () => {
+    const key = missingMornings(sleep, new Date(`${lastKey}T12:00:00`), 30)[0];
+    if (key) setEdit({ key, ...usualNight(key, settings.sleepTime, settings.wakeTime), isNew: true });
+  };
+  const saveEdit = () => {
+    if (!edit || nightProblem(edit.start, edit.end)) return;
+    setSleep(edit.key, { start: edit.start, end: edit.end, confirmed: true, source: 'manual' });
+    setEdit(null);
+  };
+  const editor = edit ? (
+    <NightEditor
+      edit={edit}
+      missing={missing}
+      canDelete={!edit.isNew && edit.key !== lastKey}
+      onChange={setEdit}
+      onPickDay={(key) => setEdit({ key, ...usualNight(key, settings.sleepTime, settings.wakeTime), isNew: true })}
+      onSave={saveEdit}
+      onDelete={() => {
+        deleteSleep(edit.key);
+        setEdit(null);
+      }}
+      onCancel={() => setEdit(null)}
+    />
+  ) : null;
+  const addButton =
+    !edit && missingMornings(sleep, new Date(`${lastKey}T12:00:00`), 30).length ? (
+      <Button kind="outline" label="Add a missed night" icon={<Plus color={c.brand} size={18} strokeWidth={2} />} onPress={startAdd} />
+    ) : null;
 
   const goal = plannedHours(settings.sleepTime, settings.wakeTime);
   const nights = useMemo(() => nightlyHours(sleep, 60), [sleep]);
@@ -38,6 +76,9 @@ export function SleepHistory() {
             under Last night. Your weeks and months will show up here.
           </T>
         </Card>
+      ) : null}
+      {!all.length ? (
+        edit?.isNew ? editor : addButton
       ) : (
         <>
           <SectionTitle>Hours slept</SectionTitle>
@@ -112,16 +153,21 @@ export function SleepHistory() {
           ) : null}
 
           <SectionTitle right={<T v="label" color={c.muted}>{`${all.length} nights`}</T>}>Every night</SectionTitle>
+          <T v="caption" color={c.muted}>
+            Tap a night to fix its times or delete it.
+          </T>
+          {edit?.isNew ? editor : addButton}
           <Card style={{ gap: 0, paddingVertical: space[1] }}>
             {all.slice(0, shown).map((n, i) => {
               const hours = (n.end - n.start) / 3_600_000;
               const short = hours < goal - 1;
               return (
-                <View
-                  key={n.key}
-                  style={[styles.row, i < Math.min(shown, all.length) - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.line }]}
-                  accessible
-                  accessibilityLabel={`${dayName(n.key)}: ${formatHours(hours)}, ${formatTime(new Date(n.start))} to ${formatTime(new Date(n.end))}${n.confirmed ? '' : ', guessed'}`}
+                <View key={n.key} style={i < Math.min(shown, all.length) - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
+                <Pressable
+                  style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${dayName(n.key)}: ${formatHours(hours)}, ${formatTime(new Date(n.start))} to ${formatTime(new Date(n.end))}${n.confirmed ? '' : ', guessed'}. Tap to change`}
+                  onPress={() => setEdit(edit?.key === n.key ? null : { key: n.key, start: n.start, end: n.end, isNew: false })}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
                     <T v="task" numberOfLines={1}>
@@ -137,6 +183,8 @@ export function SleepHistory() {
                       {formatHours(hours)}
                     </T>
                   </View>
+                </Pressable>
+                {edit && !edit.isNew && edit.key === n.key ? <View style={{ paddingBottom: space[3] }}>{editor}</View> : null}
                 </View>
               );
             })}
@@ -154,6 +202,78 @@ export function SleepHistory() {
         </>
       )}
     </>
+  );
+}
+
+/** Bedtime and wake-up for one night, with Save, Delete and Cancel. For a new night, also which night. */
+function NightEditor({
+  edit,
+  missing,
+  canDelete,
+  onChange,
+  onPickDay,
+  onSave,
+  onDelete,
+  onCancel,
+}: {
+  edit: { key: string; start: number; end: number; isNew: boolean };
+  missing: string[];
+  canDelete: boolean;
+  onChange: (e: { key: string; start: number; end: number; isNew: boolean }) => void;
+  onPickDay: (key: string) => void;
+  onSave: () => void;
+  onDelete: () => void;
+  onCancel: () => void;
+}) {
+  const { c } = useTheme();
+  const problem = nightProblem(edit.start, edit.end);
+  const time = (which: 'start' | 'end', label: string) => (
+    <View style={styles.editRow}>
+      <T v="body" style={{ flex: 1 }}>
+        {label}
+      </T>
+      <Stepper
+        label={label.toLowerCase()}
+        value={formatTime(new Date(edit[which]))}
+        onMinus={() => onChange({ ...edit, [which]: nudge(edit[which], -15) })}
+        onPlus={() => onChange({ ...edit, [which]: nudge(edit[which], 15) })}
+        onPressValue={
+          canPick ? () => pickTimeOf(new Date(edit[which]), label).then((d) => d && onChange({ ...edit, [which]: d.getTime() })) : undefined
+        }
+      />
+    </View>
+  );
+  return (
+    <Card style={{ gap: space[3], backgroundColor: c.surface }}>
+      <T v="task">{edit.isNew ? 'Add a missed night' : `Night before ${dayName(edit.key)}`}</T>
+      {edit.isNew ? (
+        <Dropdown<string>
+          label="Woke up on"
+          value={edit.key}
+          icon={<CalendarDays color={c.brand} size={18} strokeWidth={1.75} />}
+          options={missing.map((k) => ({ value: k, label: dayName(k) }))}
+          onChange={onPickDay}
+        />
+      ) : null}
+      {time('start', 'Bedtime')}
+      {time('end', 'Woke up')}
+      <T v="caption" color={problem ? c.danger : c.muted}>
+        {problem ?? `${formatHours((edit.end - edit.start) / 3_600_000)} of sleep`}
+      </T>
+      <View style={styles.editRow}>
+        {canDelete ? (
+          <View style={{ flex: 1 }}>
+            <Button kind="text" label="Delete" onPress={onDelete} />
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Button kind="outline" label="Cancel" onPress={onCancel} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button label="Save" onPress={onSave} disabled={!!problem} />
+        </View>
+      </View>
+    </Card>
   );
 }
 
@@ -179,6 +299,7 @@ function dayName(key: string) {
 }
 
 const styles = StyleSheet.create({
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
   tile: { flexBasis: '46%', flexGrow: 1, gap: 4, padding: space[3], borderRadius: radius.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
