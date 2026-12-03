@@ -29,9 +29,9 @@ const OPENS_APP_INFO: Brand[] = ['oneplus', 'oppo', 'realme'];
 /** What to switch on, shown inside the Autostart step. */
 const autostartHow: Record<Brand, string> = {
   xiaomi: 'Opens the Autostart list. Find Aysa and turn it ON.',
-  oneplus: 'Opens Aysa’s settings. Tap Battery usage and turn ON “Allow background activity” and “Allow auto launch”.',
-  oppo: 'Opens Aysa’s settings. Tap Battery usage and turn ON “Allow background activity” and “Allow auto launch”.',
-  realme: 'Opens Aysa’s settings. Tap Battery usage and turn ON “Allow background activity” and “Allow auto launch”.',
+  oneplus: 'Opens Aysa’s settings. Tap Battery usage and choose “Allow background activity”. If you also see “Allow auto launch”, turn it ON (newer phones don’t have it).',
+  oppo: 'Opens Aysa’s settings. Tap Battery usage and choose “Allow background activity”. If you also see “Allow auto launch”, turn it ON (newer phones don’t have it).',
+  realme: 'Opens Aysa’s settings. Tap Battery usage and choose “Allow background activity”. If you also see “Allow auto launch”, turn it ON (newer phones don’t have it).',
   vivo: 'Opens the background app list. Allow Aysa to run in the background.',
   samsung: '',
   other: '',
@@ -44,7 +44,7 @@ const brandSteps: Record<Brand, string[]> = {
     'If reminders still stop: Settings → Apps → Aysa → Battery saver → No restrictions.',
   ],
   oneplus: [
-    'Can’t find Battery usage? Go to Settings → Battery → More settings → App battery management → Aysa, and turn ON “Allow background activity”.',
+    'Can’t find Battery usage? Open Settings, search “background activity”, open Aysa and choose “Allow background activity”.',
     'Open recent apps, tap the ⋮ menu on the Aysa card and choose Lock.',
     'If reminders still stop: Settings → Battery → Battery optimization → ⋮ → Advanced optimization → turn OFF “Deep optimization”.',
     'OnePlus software updates can switch these back off. Check this screen again after an update.',
@@ -129,7 +129,7 @@ export default function Setup() {
         {needsAutostart ? (
           <Step
             done={autostartDone}
-            title={OPENS_APP_INFO.includes(brand) ? 'Background activity and auto launch' : 'Autostart'}
+            title={OPENS_APP_INFO.includes(brand) ? 'Background activity' : 'Autostart'}
             hint={autostartHow[brand]}
             below
             action={
