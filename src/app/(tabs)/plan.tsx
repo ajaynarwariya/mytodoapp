@@ -2,7 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { FocusSection, HabitsSection, MoodSection, TasksSection } from '../../components/PlanSections';
-import { Chips, Screen, T } from '../../components/ui';
+import { Flame, ListChecks, Smile, Timer } from 'lucide-react-native';
+
+import { Screen, Segmented, T } from '../../components/ui';
 
 type Section = 'tasks' | 'habits' | 'focus' | 'mood';
 
@@ -16,16 +18,16 @@ export default function Plan() {
   }
 
   return (
-    <Screen>
+    <Screen sticky={1}>
       <T v="display" accessibilityRole="header">
         Plan
       </T>
-      <Chips<Section>
+      <Segmented<Section>
         options={[
-          { label: 'Tasks', value: 'tasks' },
-          { label: 'Habits', value: 'habits' },
-          { label: 'Focus', value: 'focus' },
-          { label: 'Mood', value: 'mood' },
+          { label: 'Tasks', value: 'tasks', icon: (c) => <ListChecks color={c} size={20} strokeWidth={1.75} /> },
+          { label: 'Habits', value: 'habits', icon: (c) => <Flame color={c} size={20} strokeWidth={1.75} /> },
+          { label: 'Focus', value: 'focus', icon: (c) => <Timer color={c} size={20} strokeWidth={1.75} /> },
+          { label: 'Mood', value: 'mood', icon: (c) => <Smile color={c} size={20} strokeWidth={1.75} /> },
         ]}
         value={section}
         onChange={setSection}

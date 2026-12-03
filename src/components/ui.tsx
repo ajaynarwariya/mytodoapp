@@ -89,6 +89,45 @@ export function Screen({ children, scroll = true, sticky }: { children: ReactNod
   );
 }
 
+/**
+ * A clean segmented bar for a few sections: equal-width buttons with an icon over the name,
+ * all visible at once. The chosen one is filled.
+ */
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { label: string; value: V; icon: (color: string) => ReactNode }[];
+  value: V;
+  onChange: (v: V) => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.segment, { backgroundColor: c.card, borderColor: c.line }]} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.value === value;
+        const color = on ? c.onBrand : c.muted;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={({ pressed }) => [styles.segmentItem, { backgroundColor: on ? c.brand : pressed ? c.brandTint : 'transparent' }]}
+          >
+            {o.icon(color)}
+            <T v="label" color={on ? c.onBrand : c.ink} numberOfLines={1}>
+              {o.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Section tabs in one row that never wraps; scroll sideways if they don't fit. The chosen one is kept in view. */
 export function Tabs<V extends string>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
   const { c } = useTheme();
@@ -338,6 +377,8 @@ const styles = StyleSheet.create({
   block: { gap: space[6] },
   stickyContent: { paddingHorizontal: space[4], paddingTop: space[6], paddingBottom: space[8], gap: space[6] },
   stickyBar: { marginHorizontal: -space[4], paddingHorizontal: space[4], paddingVertical: space[2], marginVertical: -space[2] },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.lg, padding: 4, gap: 4 },
+  segmentItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.md, paddingVertical: space[2], minHeight: 56 },
   tab: { minHeight: 40, justifyContent: 'center', paddingHorizontal: space[4] },
   screenInner: { paddingHorizontal: space[4], paddingTop: space[6], gap: space[6] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[4] },

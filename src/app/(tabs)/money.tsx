@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { router, useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, ChevronLeft, HandCoins, ReceiptText, Target, Wallet, ChevronRight, Landmark, MessageSquareText, Plus, Search, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
 import { Bar, CategoryIcon, CategoryPicker, TxRow, txTitle } from '../../components/money';
 import { BillsSection, GoalsSection, LendSection } from '../../components/MoneyPlans';
-import { Button, Card, Screen, SectionTitle, T, Tabs } from '../../components/ui';
+import { Button, Card, Screen, SectionTitle, Segmented, T } from '../../components/ui';
 import { AysaSms, smsAvailable } from '../../../modules/aysa-usage/sms';
 import {
   EXPENSE_CATEGORIES,
@@ -123,12 +123,12 @@ export default function Money() {
         <Button label="Add" icon={<Plus color={c.onBrand} size={18} strokeWidth={2} />} onPress={() => router.push('/money-add')} />
       </View>
 
-      <Tabs
+      <Segmented
         options={[
-          { label: 'Spending', value: 'spending' as const },
-          { label: 'Bills', value: 'bills' as const },
-          { label: 'Goals', value: 'goals' as const },
-          { label: 'Lend', value: 'lend' as const },
+          { label: 'Spending', value: 'spending' as const, icon: (k) => <Wallet color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Bills', value: 'bills' as const, icon: (k) => <ReceiptText color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Goals', value: 'goals' as const, icon: (k) => <Target color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Lend', value: 'lend' as const, icon: (k) => <HandCoins color={k} size={20} strokeWidth={1.75} /> },
         ]}
         value={section}
         onChange={setSection}
