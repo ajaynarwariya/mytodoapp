@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { ClockTime } from '../lib/schedule';
+import { DEFAULT_HEALTH_TABS } from '../lib/healthTabs';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
@@ -17,6 +18,8 @@ export interface Settings {
   waterAlarm: boolean;
   /** Water, medicine and task notifications come back every 30 seconds until done or snoozed. */
   repeatReminders: boolean;
+  /** Sections on the Health screen, in order (see lib/healthTabs). */
+  healthTabs: string[];
   /** Medicine reminders ring like an alarm. */
   medAlarm: boolean;
   waterIntervalMin: number;
@@ -67,6 +70,7 @@ export const defaultSettings: Settings = {
   waterReminders: true,
   waterAlarm: false,
   repeatReminders: true,
+  healthTabs: [...DEFAULT_HEALTH_TABS],
   medAlarm: false,
   waterIntervalMin: 0, // 0 = Auto: spread the goal over the waking day
   theme: 'system',

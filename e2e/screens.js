@@ -15,7 +15,8 @@ const SECTIONS = [
 // Screen widths to check: a small phone and a common one. Override with WIDTHS=360,412.
 const WIDTHS = (process.env.WIDTHS || '400').split(',').map(Number);
 const ROUTES = [
-  '/sleep','/', '/health', '/plan', '/phone', '/money', '/settings', '/setup', '/report', '/calendar', '/backup', '/accounts', '/budget', '/money-add', '/task-edit', '/plan-edit', '/health-edit', '/breathe'];
+  '/sleep',
+  '/health-sections','/', '/health', '/plan', '/phone', '/money', '/settings', '/setup', '/report', '/calendar', '/backup', '/accounts', '/budget', '/money-add', '/task-edit', '/plan-edit', '/health-edit', '/breathe'];
 const D = (s) => new Date(s).getTime();
 const tx = (i, o) => ({ id: 't' + i, amount: 100, type: 'debit', category: 'Other', method: 'upi', merchant: null, note: '', source: 'sms', reviewed: false, smsId: 's' + i, date: D('2026-12-02T12:00:00'), ...o });
 const money = { txs: [
