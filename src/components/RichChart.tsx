@@ -57,7 +57,10 @@ export function RichChart({
   const dayName = (d: ChartDay, i: number) =>
     isToday(i) ? 'Today' : d.day.toLocaleDateString(undefined, range === 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
 
-  const slot = width / days.length;
+  // Bars use the width minus a right gutter that holds the Goal / Avg labels, so labels never sit on bars.
+  const GUTTER = 46;
+  const plotW = Math.max(0, width - GUTTER);
+  const slot = plotW / days.length;
   const barW = Math.max(4, Math.min(30, slot * (range === 7 ? 0.56 : 0.62)));
   const y = (v: number) => TOP + (H - TOP) * (1 - v / max);
   const goalY = y(goal);
@@ -151,14 +154,14 @@ export function RichChart({
                   </G>
                 );
               })}
-              <Line x1={0} x2={width} y1={goalY} y2={goalY} stroke={c.brand} strokeWidth={1.5} strokeDasharray="6 5" />
-              <SvgText x={width - 2} y={goalY - 5} fill={c.brand} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="end">
+              <Line x1={0} x2={plotW} y1={goalY} y2={goalY} stroke={c.brand} strokeWidth={1.5} strokeDasharray="6 5" />
+              <SvgText x={width - 2} y={goalY + 4} fill={c.brand} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="end">
                 {`Goal ${short(goal)}`}
               </SvgText>
               {avg > 0 ? (
                 <>
-                  <Line x1={0} x2={width} y1={avgY} y2={avgY} stroke={c.sun} strokeWidth={1.2} strokeDasharray="2 4" />
-                  <SvgText x={2} y={avgY - 5} fill={c.sun} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="start">
+                  <Line x1={0} x2={plotW} y1={avgY} y2={avgY} stroke={c.sun} strokeWidth={1.2} strokeDasharray="2 4" />
+                  <SvgText x={width - 2} y={Math.abs(avgY - goalY) < 14 ? avgY + 13 : avgY + 4} fill={c.sun} fontSize={11} fontFamily={fonts.bodySemi} textAnchor="end">
                     {`Avg ${short(Math.round(avg))}`}
                   </SvgText>
                 </>
@@ -177,7 +180,7 @@ export function RichChart({
                   <SvgText
                     key={`l${d.key}`}
                     // The last label hugs the right edge so "Today" is never cut off in the 30-day view.
-                    x={range === 30 && isToday(i) ? width : slot * i + slot / 2}
+                    x={range === 30 && isToday(i) ? plotW + 4 : slot * i + slot / 2}
                     y={H + 18}
                     fill={i === selIndex || isToday(i) ? c.brand : c.muted}
                     fontSize={12}
@@ -228,7 +231,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, minWidth: 0, borderRadius: radius.md, padding: space[3], gap: 2 },
   trend: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   detail: { borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], gap: 2 },
-  hits: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
+  hits: { position: 'absolute', top: 0, left: 0, right: 46, bottom: 0, flexDirection: 'row' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
   swatch: { width: 10, height: 10, borderRadius: 3 },
   dash: { width: 16, borderTopWidth: 2, borderStyle: 'dashed', marginLeft: space[2] },
