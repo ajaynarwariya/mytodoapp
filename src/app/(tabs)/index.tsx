@@ -5,6 +5,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ProgressRing } from '../../components/ProgressRing';
 import { SleepCard } from '../../components/SleepCard';
+import { TaskIcon } from '../../components/TaskIcon';
 import { collectDay } from '../../lib/daily';
 import { biggestGap, healthScore, tipFor as scoreTip, type DayData } from '../../lib/insights';
 import { Card, Screen, T } from '../../components/ui';
@@ -22,7 +23,7 @@ import { glassesToday } from '../../lib/water';
 import { useAysa } from '../../store/useAysa';
 import { useBlock } from '../../store/useBlock';
 import { usePlan } from '../../store/usePlan';
-import { taskEmoji, tasksForToday } from '../../lib/plan';
+import { taskIcon, tasksForToday } from '../../lib/plan';
 import { useMoney } from '../../store/useMoney';
 import { space } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
@@ -189,10 +190,13 @@ export default function Today() {
             </T>
           ) : (
             openTasks.slice(0, 3).map((t) => (
-              <T key={t.id} v="body" numberOfLines={1}>
-                {taskEmoji(t)} {t.title}
-                {t.priority === 'high' ? ' · High' : ''}
-              </T>
+              <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                <TaskIcon {...taskIcon(t)} size={26} />
+                <T v="body" numberOfLines={1} style={{ flex: 1 }}>
+                  {t.title}
+                  {t.priority === 'high' ? ' · High' : ''}
+                </T>
+              </View>
             ))
           )}
           {openTasks.length > 3 ? (

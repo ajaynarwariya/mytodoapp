@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { EmptyState } from './EmptyState';
 import { Confetti } from './motion';
 import { ProgressRing } from './ProgressRing';
+import { TaskIcon } from './TaskIcon';
 import { Button, Card, Chips, Row, SectionTitle, Stepper, T, Toggle } from './ui';
 import { AysaUsage } from '../../modules/aysa-usage';
 import {
@@ -19,8 +20,8 @@ import {
   type Area,
   type ChallengeId,
   type Task,
-  guessEmoji,
-  taskEmoji,
+  habitIcon,
+  taskIcon,
 } from '../lib/plan';
 import { finishTimerIfDone, startTimer, stopTimer } from '../lib/planSync';
 import { addDays, aysaDayKey, dayKey, formatClock } from '../lib/schedule';
@@ -159,9 +160,7 @@ function TaskRow({ t, today, last, onToggle }: { t: Task; today: string; last: b
       >
         {t.done ? <Check color={c.onBrand} size={16} strokeWidth={3} /> : null}
       </Pressable>
-      <View style={[styles.emoji, { backgroundColor: c.brandTint, opacity: t.done ? 0.5 : 1 }]} importantForAccessibility="no">
-        <T style={styles.emojiText}>{taskEmoji(t)}</T>
-      </View>
+      <TaskIcon {...taskIcon(t)} faded={t.done} />
       <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => router.push({ pathname: '/task-edit', params: { id: t.id } })}>
         <T v="task" color={t.done ? c.muted : c.ink} style={t.done ? { textDecorationLine: 'line-through' } : undefined}>
           {t.title}
@@ -245,9 +244,7 @@ export function HabitsSection() {
                   >
                     {doneToday ? <Check color={c.onBrand} size={16} strokeWidth={3} /> : null}
                   </Pressable>
-                  <View style={[styles.emoji, { backgroundColor: c.brandTint }]} importantForAccessibility="no">
-                    <T style={styles.emojiText}>{guessEmoji(h.name) ?? '✨'}</T>
-                  </View>
+                  <TaskIcon {...habitIcon(h.name)} />
                   <T v="task" style={{ flex: 1 }}>
                     {h.name}
                   </T>
@@ -477,8 +474,6 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   input: { borderWidth: 1, borderRadius: radius.md, padding: space[3] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: 56 },
-  emoji: { width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  emojiText: { fontSize: 20, lineHeight: 26 },
   check: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   priority: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   dot: { width: 8, height: 8, borderRadius: 4 },

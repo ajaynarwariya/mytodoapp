@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestStreak, currentStreak, keptWindow, guessEmoji, screenMinutes, taskEmoji, taskReminderTime, tasksForToday, upcomingTasks, type Task } from './plan.ts';
+import { bestStreak, currentStreak, keptWindow, guessIcon, habitIcon, screenMinutes, taskIcon, taskReminderTime, tasksForToday, upcomingTasks, type Task } from './plan.ts';
 import type { ScreenEvent } from './phone.ts';
 
 let n = 0;
@@ -51,15 +51,17 @@ test('task reminder time uses the due day, or today when undated', () => {
   assert.equal(taskReminderTime({ ...base, due: '2026-12-05', remindAt: '09:00', done: true }, '2026-12-03'), null);
 });
 
-test('task emoji: chosen, guessed from the title, or by area', () => {
-  assert.equal(taskEmoji({ title: 'Pay electricity bill', area: 'personal' }), '💡');
-  assert.equal(taskEmoji({ title: 'Call the bank', area: 'work' }), '📞');
-  assert.equal(taskEmoji({ title: 'Buy groceries', area: 'personal' }), '🛒');
-  assert.equal(taskEmoji({ title: 'Morning walk', area: 'personal' }), '🏋️');
-  assert.equal(taskEmoji({ title: 'Something', area: 'work' }), '💼');
-  assert.equal(taskEmoji({ title: 'Something', area: 'personal' }), '📝');
-  assert.equal(taskEmoji({ title: 'Call mom', area: 'personal', emoji: '🎉' }), '🎉');
-  assert.equal(guessEmoji('Book train tickets'), '✈️');
-  assert.equal(guessEmoji('Read a book'), '📚');
-  assert.equal(guessEmoji('Cardio session'), null); // "car" inside a word does not count
+test('task icon: chosen, guessed from the title, or by area', () => {
+  assert.deepEqual(taskIcon({ title: 'Pay electricity bill', area: 'personal' }), { icon: 'bulb', color: 'yellow' });
+  assert.deepEqual(taskIcon({ title: 'Call the bank', area: 'work' }), { icon: 'phone', color: 'green' });
+  assert.deepEqual(taskIcon({ title: 'Buy groceries', area: 'personal' }), { icon: 'cart', color: 'orange' });
+  assert.deepEqual(taskIcon({ title: 'Something', area: 'work' }), { icon: 'briefcase', color: 'blue' });
+  assert.deepEqual(taskIcon({ title: 'Something', area: 'personal' }), { icon: 'note', color: 'gray' });
+  // Own icon, own colour, or both.
+  assert.deepEqual(taskIcon({ title: 'Call mom', area: 'personal', icon: 'heart' }), { icon: 'heart', color: 'green' });
+  assert.deepEqual(taskIcon({ title: 'Call mom', area: 'personal', icon: 'heart', color: 'red' }), { icon: 'heart', color: 'red' });
+  assert.equal(guessIcon('Book train tickets')?.icon, 'plane');
+  assert.equal(guessIcon('Read a book')?.icon, 'book');
+  assert.equal(guessIcon('Cardio session'), null); // "car" inside a word does not count
+  assert.deepEqual(habitIcon('No sugar'), { icon: 'star', color: 'yellow' });
 });
