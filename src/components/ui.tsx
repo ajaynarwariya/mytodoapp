@@ -105,6 +105,7 @@ export function Segmented<V extends string>({
   const { c } = useTheme();
   // Five or more sections still fit in one bar, with slightly smaller names.
   const compact = options.length > 4;
+  const tight = options.length > 5;
   return (
     <View style={[styles.segment, { backgroundColor: c.card, borderColor: c.line }]} accessibilityRole="tablist">
       {options.map((o) => {
@@ -126,7 +127,7 @@ export function Segmented<V extends string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
-              style={compact ? { fontSize: 11, letterSpacing: 0 } : undefined}
+              style={compact ? { fontSize: tight ? 10 : 11, letterSpacing: 0 } : undefined}
             >
               {o.label}
             </T>
@@ -373,7 +374,7 @@ const styles = StyleSheet.create({
   stickyContent: { paddingHorizontal: space[4], paddingTop: space[6], paddingBottom: space[8], gap: space[6] },
   stickyBar: { marginHorizontal: -space[4], paddingHorizontal: space[4], paddingVertical: space[2], marginVertical: -space[2] },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.lg, padding: 4, gap: 4 },
-  segmentItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.md, paddingVertical: space[2], minHeight: 56 },
+  segmentItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.md, paddingVertical: space[2], paddingHorizontal: 2, minHeight: 56 },
   screenInner: { paddingHorizontal: space[4], paddingTop: space[6], gap: space[6] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[4] },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -space[3] },

@@ -125,7 +125,7 @@ export function RichChart({
       ) : null}
 
       <View style={styles.stats}>
-        {stat(step === 'day' ? 'Daily average' : 'Average', long(avg), unit || undefined)}
+        {stat(step === 'day' ? 'Per day' : 'Average', long(avg), unit || undefined)}
         {stat(lowerIsBetter ? 'Highest' : 'Best', long(high.value), high.value > 0 ? name(high, days.indexOf(high)) : '—')}
         {goal != null
           ? stat(lowerIsBetter ? `Within ${goalLabel.toLowerCase()}` : 'Goal met', `${met} of ${days.length}`, word)

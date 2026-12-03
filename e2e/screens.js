@@ -6,6 +6,14 @@ const fs = require('fs');
 const OUT = path.join(__dirname, 'output');
 fs.mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
+// Sections inside a screen, opened by tapping their tab.
+const SECTIONS = [
+  ['/health', 'Medicine'], ['/health', 'Meals'], ['/health', 'Steps'], ['/health', 'Weight'], ['/health', 'Doctor'],
+  ['/plan', 'Habits'], ['/plan', 'Focus'], ['/plan', 'Mood'],
+  ['/money', 'Bills'], ['/money', 'Goals'], ['/money', 'Lend'],
+];
+// Screen widths to check: a small phone and a common one. Override with WIDTHS=360,412.
+const WIDTHS = (process.env.WIDTHS || '400').split(',').map(Number);
 const ROUTES = ['/', '/health', '/plan', '/phone', '/money', '/settings', '/setup', '/report', '/calendar', '/backup', '/accounts', '/budget', '/money-add', '/task-edit', '/plan-edit', '/health-edit', '/breathe'];
 const D = (s) => new Date(s).getTime();
 const tx = (i, o) => ({ id: 't' + i, amount: 100, type: 'debit', category: 'Other', method: 'upi', merchant: null, note: '', source: 'sms', reviewed: false, smsId: 's' + i, date: D('2026-12-02T12:00:00'), ...o });
@@ -19,7 +27,20 @@ const money = { txs: [
   tx(7, { amount: 5000, bank: 'SBI', account: '4799', merchant: 'Zerodha', category: 'Investment', reviewed: true, date: D('2026-11-20T12:00:00') }),
   tx(8, { amount: 60000, type: 'credit', bank: 'SBI', account: '4799', merchant: 'Acme Private Ltd', category: 'Salary', reviewed: true, date: D('2026-11-01T10:00:00') }),
 ], unread: [{ id: 'u1', address: 'AD-XYZBNK', body: 'Amount INR 500 moved via IMPS on A/c XX1234', date: D('2026-12-01T10:00:00') }], smsVersion: 4, lastSmsDate: D('2026-12-02T13:00:00'), budgets: { monthly: 20000, categories: { Groceries: 3000 } } };
-const aysa = { onboarded: true, settings: { name: 'Ajay', wakeTime: '07:00', sleepTime: '23:00', waterGoal: 8, glassMl: 250, waterInterval: 90, waterReminders: true, bedtimeReminder: true, eyeRest: true, eyeRestMin: 30, theme: 'system', appLock: false }, water: [] };
+const NOW = D('2026-12-02T14:00:00');
+const water = Array.from({ length: 40 }, (_, i) => NOW - Math.floor(i / 5) * 86400000 - (i % 5) * 3600000);
+const task = (id, title, o) => ({ id, title, notes: '', priority: 'medium', area: 'personal', due: null, done: false, doneAt: null, createdAt: NOW, ...o });
+const plan = {
+  tasks: [
+    task('a', 'Pay electricity bill before the due date this week', { priority: 'high', remindAt: '18:00', remindHow: 'alarm', notes: 'Use the Canara card' }),
+    task('b', 'Call the bank', { area: 'work', remindAt: '16:30', remindHow: 'notify' }),
+    task('c', 'Buy groceries', { priority: 'low', icon: 'gift', color: 'pink' }),
+    task('d', 'Prepare presentation', { area: 'work', due: '2026-12-04' }),
+    task('e', 'Done thing', { done: true, doneAt: NOW - 3600000 }),
+  ],
+  habits: [{ id: 'h1', name: 'Read 10 pages', createdAt: NOW, done: ['2026-12-01', '2026-11-30'] }, { id: 'h2', name: 'Morning walk', createdAt: NOW, done: [] }],
+};
+const aysa = { onboarded: true, settings: { name: 'Ajay', wakeTime: '07:00', sleepTime: '23:00', waterGoal: 8, glassMl: 250, waterInterval: 90, waterReminders: true, bedtimeReminder: true, eyeRest: true, eyeRestMin: 30, theme: 'system', appLock: false }, water };
 
 function overlaps() {
   // The "collapsed UI" bug: text covered by other text, or by a card/box drawn after it.
@@ -48,8 +69,8 @@ function overlaps() {
   const vw = document.documentElement.clientWidth;
   for (const x of all) {
     const r = x.getBoundingClientRect();
-    const inSwipeRow = (() => { for (let p = x; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll') return p.getBoundingClientRect().right <= vw + 2; } return false; })();
-    if (r.width > 0 && r.right > vw + 2 && shown(x) && !inSwipeRow) {
+    const clipped = (() => { for (let p = x; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return p.getBoundingClientRect().right <= vw + 2; } return false; })();
+    if (r.width > 0 && r.right > vw + 2 && shown(x) && !clipped) {
       out.push(`off screen edge: "${(x.textContent || x.tagName).trim().slice(0, 30)}" (${Math.round(r.right)}px > ${vw}px)`);
       break;
     }
@@ -60,8 +81,8 @@ function overlaps() {
 (async () => {
   const b = await chromium.launch();
   const report = [];
-  for (const scheme of ['light', 'dark']) {
-    const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, colorScheme: scheme });
+  for (const width of WIDTHS) for (const scheme of ['light', 'dark']) {
+    const ctx = await b.newContext({ viewport: { width, height: 860 }, colorScheme: scheme });
     const p = await ctx.newPage();
     await p.clock.install({ time: new Date('2026-12-02T14:00:00') });
     let errs = [];
@@ -73,24 +94,32 @@ function overlaps() {
       errs.push('CONSOLE: ' + t.replace(/\s+/g, ' ').slice(0, 220));
     });
     await p.goto('http://localhost:8098/', { waitUntil: 'domcontentloaded', timeout: 180000 });
-    await p.evaluate(([a, m]) => {
+    await p.evaluate(([a, m, pl]) => {
       localStorage.setItem('aysa-v1', JSON.stringify({ state: a, version: 1 }));
       localStorage.setItem('aysa-money-v1', JSON.stringify({ state: m, version: 1 }));
-    }, [aysa, money]);
-    for (const r of ROUTES) {
+      localStorage.setItem('aysa-plan-v1', JSON.stringify({ state: pl, version: 1 }));
+    }, [aysa, money, plan]);
+    for (const item of [...ROUTES, ...SECTIONS]) {
+      const [route, tab] = Array.isArray(item) ? item : [item, null];
+      const r = tab ? `${route}#${tab}` : route;
       errs = [];
-      await p.goto('http://localhost:8098' + r, { waitUntil: 'domcontentloaded' });
+      await p.goto('http://localhost:8098' + route, { waitUntil: 'domcontentloaded' });
       await p.clock.runFor(3000);
       await p.waitForTimeout(1200);
+      if (tab) {
+        await p.getByRole('tab', { name: tab }).click();
+        await p.clock.runFor(1000);
+        await p.waitForTimeout(500);
+      }
       await p.clock.runFor(1500);
       const ov = await p.evaluate(overlaps);
-      const name = `${scheme}${r.replace(/\//g, '_') || '_today'}`;
+      const name = `${width}_${scheme}${r.replace(/[\/#]/g, '_') || '_today'}`;
       await p.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
-      report.push({ scheme, r, errs: [...new Set(errs)].slice(0, 4), ov });
+      report.push({ scheme: `${width} ${scheme}`, r, errs: [...new Set(errs)].slice(0, 4), ov });
     }
     await ctx.close();
   }
-  for (const x of report) console.log(`${x.scheme.padEnd(5)} ${x.r.padEnd(13)} errors:${x.errs.length} overlaps:${x.ov.length}${x.errs.length ? '\n   ' + x.errs.join('\n   ') : ''}${x.ov.length ? '\n   ' + x.ov.join('\n   ') : ''}`);
+  for (const x of report) console.log(`${x.scheme.padEnd(9)} ${x.r.padEnd(18)} errors:${x.errs.length} overlaps:${x.ov.length}${x.errs.length ? '\n   ' + x.errs.join('\n   ') : ''}${x.ov.length ? '\n   ' + x.ov.join('\n   ') : ''}`);
   const bad = report.filter((x) => x.ov.length || x.errs.some((e) => e.startsWith('PAGE')));
   console.log(bad.length ? `\n${bad.length} screen(s) with problems` : '\nAll screens OK');
   await b.close();
