@@ -79,7 +79,8 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  $
   check('Typed income shows as “From Priya” and counts as income', m.includes('From Priya') && /INCOME\s*₹1,000/.test(m), m.match(/INCOME\s*\S+/)?.[0]);
 
   // 7. Week / Year views
-  await p.getByText('Year', { exact: true }).click();
+  await p.getByLabel(/^Show: .*Tap to change/).click();
+  await p.getByRole('radio', { name: 'Year' }).click();
   await p.waitForTimeout(600);
   check('Year view shows the year', (await body()).includes('2026'));
 

@@ -1,6 +1,7 @@
 import { Card, Chips, Row, Stepper, T } from './ui';
 import { autoWaterGap, clockToMinutes, formatClock, formatGap, minutesToClock, waterGapMin } from '../lib/schedule';
 import { useTheme } from '../theme/useTheme';
+import { askNumber } from './NumberPrompt';
 import { useAysa } from '../store/useAysa';
 import { canPick, pickClock } from '../lib/pickers';
 
@@ -64,6 +65,11 @@ export function RoutineFields() {
             value={fmtL(goalLitres(s.waterGoal, s.glassMl))}
             onMinus={() => changeLitres(-0.5)}
             onPlus={() => changeLitres(0.5)}
+            onPressValue={() =>
+              askNumber({ title: 'Water a day', value: goalLitres(s.waterGoal, s.glassMl), min: 0.5, max: MAX_LITRES, unit: 'L', decimals: true }).then(
+                (l) => l && update({ waterGoal: glassesFor(l, s.glassMl) }),
+              )
+            }
           />
         }
         last

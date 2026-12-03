@@ -3,7 +3,9 @@ import { Check, Footprints, Pill, Plus, Stethoscope, Trash2 } from 'lucide-react
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { askNumber } from './NumberPrompt';
 import { ProgressRing } from './ProgressRing';
+import { RichChart } from './RichChart';
 import { Button, Card, Row, SectionTitle, Stepper, T, Toggle } from './ui';
 import { AysaSteps } from '../../modules/aysa-usage/steps';
 import { bmi, bmiLabel, daysLeft, dosesToday, weightTrend } from '../lib/health';
@@ -179,11 +181,10 @@ export function StepsSection() {
   }, []);
 
   const today = steps.daily[day] ?? 0;
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(new Date(), i - 6);
-    return { d, n: steps.daily[dayKey(d)] ?? 0 };
+  const history = Array.from({ length: 60 }, (_, i) => {
+    const d = addDays(new Date(), i - 59);
+    return { key: dayKey(d), day: d, value: steps.daily[dayKey(d)] ?? 0 };
   });
-  const max = Math.max(goal, ...week.map((w) => w.n));
 
   if (!available) {
     return (
@@ -224,28 +225,26 @@ export function StepsSection() {
           About {(today * 0.00075).toFixed(1)} km · counted since Aysa was installed, updated every 15 minutes
         </T>
       </Card>
-      <SectionTitle>Last 7 days</SectionTitle>
-      <Card>
-        <View style={styles.chart}>
-          {week.map((w, i) => (
-            <View key={i} style={styles.barCol} accessibilityLabel={`${w.d.toLocaleDateString(undefined, { weekday: 'long' })}: ${w.n} steps`}>
-              <T v="caption" color={c.muted}>
-                {w.n >= 1000 ? `${(w.n / 1000).toFixed(1)}k` : w.n}
-              </T>
-              <View style={[styles.track, { backgroundColor: c.brandTint }]}>
-                <View style={{ height: Math.max(4, (w.n / max) * 100), backgroundColor: w.n >= goal ? c.brand : c.muted, opacity: w.n >= goal ? 1 : 0.55, borderRadius: radius.sm }} />
-              </View>
-              <T v="label" color={i === 6 ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {i === 6 ? 'Today' : w.d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
-              </T>
-            </View>
-          ))}
-        </View>
-      </Card>
+      <SectionTitle>Your steps</SectionTitle>
+      <RichChart
+        data={history}
+        goal={goal}
+        unit="steps"
+        short={(n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n))}
+      />
       <Card>
         <Row
           title="Daily goal"
-          right={<Stepper label="step goal" value={goal.toLocaleString('en-IN')} onMinus={() => setStepGoal(Math.max(1000, goal - 1000))} onPlus={() => setStepGoal(Math.min(30000, goal + 1000))} />}
+          hint="Tap the number to type it"
+          right={
+            <Stepper
+              label="step goal"
+              value={goal.toLocaleString('en-IN')}
+              onMinus={() => setStepGoal(Math.max(1000, goal - 1000))}
+              onPlus={() => setStepGoal(Math.min(50000, goal + 1000))}
+              onPressValue={() => askNumber({ title: 'Daily step goal', value: goal, min: 500, max: 50000, unit: 'steps' }).then((n) => n && setStepGoal(n))}
+            />
+          }
         />
         <Row
           title="Stand-up reminder"

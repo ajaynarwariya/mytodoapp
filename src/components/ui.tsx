@@ -1,4 +1,4 @@
-import { Children, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Children, useState, type ReactNode } from 'react';
 import {
   Animated,
   Platform,
@@ -103,6 +103,8 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
 }) {
   const { c } = useTheme();
+  // Five or more sections still fit in one bar, with slightly smaller names.
+  const compact = options.length > 4;
   return (
     <View style={[styles.segment, { backgroundColor: c.card, borderColor: c.line }]} accessibilityRole="tablist">
       {options.map((o) => {
@@ -118,53 +120,20 @@ export function Segmented<V extends string>({
             style={({ pressed }) => [styles.segmentItem, { backgroundColor: on ? c.brand : pressed ? c.brandTint : 'transparent' }]}
           >
             {o.icon(color)}
-            <T v="label" color={on ? c.onBrand : c.ink} numberOfLines={1}>
+            <T
+              v="label"
+              color={on ? c.onBrand : c.ink}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              style={compact ? { fontSize: 11, letterSpacing: 0 } : undefined}
+            >
               {o.label}
             </T>
           </Pressable>
         );
       })}
     </View>
-  );
-}
-
-/** Section tabs in one row that never wraps; scroll sideways if they don't fit. The chosen one is kept in view. */
-export function Tabs<V extends string>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
-  const { c } = useTheme();
-  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
-  const spots = useRef<Record<string, number>>({});
-  return (
-    <ScrollView
-      ref={ref}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -space[4] }}
-      contentContainerStyle={{ gap: space[2], paddingHorizontal: space[4] }}
-      accessibilityRole="tablist"
-    >
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            onLayout={(e) => {
-              spots.current[o.value] = e.nativeEvent.layout.x;
-            }}
-            onPress={() => {
-              onChange(o.value);
-              ref.current?.scrollTo({ x: Math.max(0, (spots.current[o.value] ?? 0) - space[8]), animated: true });
-            }}
-            style={[styles.chip, styles.tab, { borderColor: on ? c.brand : c.line, backgroundColor: on ? c.brand : c.card }]}
-          >
-            <T v="label" color={on ? c.onBrand : c.ink}>
-              {o.label}
-            </T>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
   );
 }
 
@@ -243,6 +212,10 @@ export function Button({
   );
 }
 
+/**
+ * A choice between a few options. Up to 4 short options sit in one even, segmented bar;
+ * more than that become a single row of pills you can slide sideways. Never wraps onto a second line.
+ */
 export function Chips<V extends string | number>({
   options,
   value,
@@ -253,8 +226,31 @@ export function Chips<V extends string | number>({
   onChange: (v: V) => void;
 }) {
   const { c } = useTheme();
+  const segmented = options.length <= 4 && options.every((o) => o.label.length <= 12);
+  if (segmented) {
+    return (
+      <View style={[styles.segment, styles.segmentSlim, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityRole="radiogroup">
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={String(o.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              onPress={() => onChange(o.value)}
+              style={({ pressed }) => [styles.segmentItem, styles.segmentItemSlim, { backgroundColor: on ? c.brand : pressed ? c.brandTint : 'transparent' }]}
+            >
+              <T v="label" color={on ? c.onBrand : c.ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {o.label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
   return (
-    <View style={styles.chips}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} accessibilityRole="radiogroup">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -263,19 +259,18 @@ export function Chips<V extends string | number>({
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
-            hitSlop={6}
-            style={[
+            style={({ pressed }) => [
               styles.chip,
-              { borderColor: on ? c.brandTint : c.line, backgroundColor: on ? c.brandTint : 'transparent' },
+              { borderColor: on ? c.brand : c.line, backgroundColor: on ? c.brand : pressed ? c.brandTint : c.surface },
             ]}
           >
-            <T v="label" color={on ? c.brand : c.muted}>
+            <T v="label" color={on ? c.onBrand : c.ink}>
               {o.label}
             </T>
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -379,7 +374,6 @@ const styles = StyleSheet.create({
   stickyBar: { marginHorizontal: -space[4], paddingHorizontal: space[4], paddingVertical: space[2], marginVertical: -space[2] },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.lg, padding: 4, gap: 4 },
   segmentItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.md, paddingVertical: space[2], minHeight: 56 },
-  tab: { minHeight: 40, justifyContent: 'center', paddingHorizontal: space[4] },
   screenInner: { paddingHorizontal: space[4], paddingTop: space[6], gap: space[6] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[4] },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -space[3] },
@@ -392,8 +386,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space[2],
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space[3], paddingVertical: space[2] },
+  chipRow: { flexDirection: 'row', gap: space[2] },
+  segmentSlim: { borderRadius: radius.md },
+  segmentItemSlim: { minHeight: 40, paddingVertical: space[1], paddingHorizontal: space[1], borderRadius: radius.sm },
+  chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space[4], minHeight: 40, justifyContent: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   stepBtn: {
     width: 40,

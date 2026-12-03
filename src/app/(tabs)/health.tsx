@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
+import { Droplet, Footprints, Pill, Scale, Stethoscope, Trash2, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DoctorSection, MealsSection, MedicineSection, StepsSection, WeightSection } from '../../components/HealthSections';
 
-import { Card, Screen, SectionTitle, T, Tabs } from '../../components/ui';
+import { Card, Screen, SectionTitle, Segmented, T } from '../../components/ui';
+import { RichChart } from '../../components/RichChart';
 import { WaterCard } from '../../components/WaterCard';
 import { formatTime } from '../../lib/schedule';
 import { glassesToday, waterHistory } from '../../lib/water';
@@ -30,14 +31,14 @@ export default function Health() {
       <T v="display" accessibilityRole="header">
         Health
       </T>
-      <Tabs<Section>
+      <Segmented<Section>
         options={[
-          { label: 'Water', value: 'water' },
-          { label: 'Medicine', value: 'medicine' },
-          { label: 'Meals', value: 'meals' },
-          { label: 'Steps', value: 'steps' },
-          { label: 'Weight', value: 'weight' },
-          { label: 'Doctor', value: 'doctor' },
+          { label: 'Water', value: 'water', icon: (k) => <Droplet color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Medicine', value: 'medicine', icon: (k) => <Pill color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Meals', value: 'meals', icon: (k) => <Utensils color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Steps', value: 'steps', icon: (k) => <Footprints color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Weight', value: 'weight', icon: (k) => <Scale color={k} size={20} strokeWidth={1.75} /> },
+          { label: 'Doctor', value: 'doctor', icon: (k) => <Stethoscope color={k} size={20} strokeWidth={1.75} /> },
         ]}
         value={section}
         onChange={setSection}
@@ -58,39 +59,18 @@ function WaterSection() {
   const water = useAysa((s) => s.water);
   const removeGlass = useAysa((s) => s.removeGlass);
   const today = glassesToday(water, settings).slice().reverse();
-  const week = waterHistory(water, settings, 7);
-  const max = Math.max(settings.waterGoal, ...week.map((d) => d.count));
+  const history = waterHistory(water, settings, 60);
 
   return (
     <>
       <WaterCard big />
 
-      <SectionTitle>Last 7 days</SectionTitle>
-      <Card>
-        <View style={styles.chart}>
-          {week.map((d, i) => {
-            const isToday = i === week.length - 1;
-            const h = Math.max(4, (d.count / max) * 120);
-            const hit = d.count >= settings.waterGoal;
-            return (
-              <View key={d.key} style={styles.barCol} accessibilityLabel={`${d.day.toLocaleDateString(undefined, { weekday: 'long' })}: ${d.count} glasses`}>
-                <T v="caption" color={c.muted}>
-                  {d.count}
-                </T>
-                <View style={[styles.track, { backgroundColor: c.brandTint }]}>
-                  <View style={{ height: h, backgroundColor: hit ? c.brand : c.muted, borderRadius: radius.sm, opacity: hit ? 1 : 0.55 }} />
-                </View>
-                <T v="label" color={isToday ? c.brand : c.muted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {isToday ? 'Today' : d.day.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}
-                </T>
-              </View>
-            );
-          })}
-        </View>
-        <T v="caption" color={c.muted} style={{ marginTop: space[3] }}>
-          Dark bars reached your goal of {settings.waterGoal} glasses.
-        </T>
-      </Card>
+      <SectionTitle>Your water</SectionTitle>
+      <RichChart
+        data={history.map((d) => ({ key: d.key, day: d.day, value: d.count }))}
+        goal={settings.waterGoal}
+        unit="glasses"
+      />
 
       <SectionTitle>Today’s glasses</SectionTitle>
       <Card style={{ paddingVertical: 0 }}>
