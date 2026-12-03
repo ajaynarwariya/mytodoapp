@@ -31,7 +31,7 @@ export async function setupHealthChannels() {
     // eslint-disable-next-line import/namespace
     const DEFAULT = Notifications.AndroidImportance.DEFAULT;
     await Notifications.setNotificationChannelAsync(MED_CHANNEL, { name: 'Medicine', description: 'Dose reminders and refills', importance: HIGH });
-    await Notifications.setNotificationChannelAsync(MEAL_CHANNEL, { name: 'Meals', description: 'Breakfast, lunch and dinner reminders', importance: DEFAULT });
+    await Notifications.setNotificationChannelAsync(MEAL_CHANNEL, { name: 'Meals', description: 'Breakfast, lunch, dinner and your own meal reminders', importance: DEFAULT });
     await Notifications.setNotificationChannelAsync(ACTIVITY_CHANNEL, { name: 'Activity', description: 'Stand-up nudges and doctor visits', importance: DEFAULT });
   }
   // No buttons on reminders for now: the dose is marked inside the app. Removes the old "Taken" button.
@@ -120,6 +120,14 @@ export async function rescheduleHealth(now = new Date()) {
       const [hh, mm] = h.meals.times[meal].split(':').map(Number);
       await Notifications.scheduleNotificationAsync({
         content: { title: `Aysa · ${MEAL_TEXT[meal].title}`, body: MEAL_TEXT[meal].body, data: { tag: 'aysa-meal', meal } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hh, minute: mm, channelId: MEAL_CHANNEL },
+      });
+    }
+    // Your own meal times (snacks, evening tea...).
+    for (const m of h.meals.custom ?? []) {
+      const [hh, mm] = m.time.split(':').map(Number);
+      await Notifications.scheduleNotificationAsync({
+        content: { title: `Aysa · ${m.label}`, body: `Time for ${m.label.toLowerCase()}. Tick it off in Health when you’ve had it.`, data: { tag: 'aysa-meal', meal: m.id } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hh, minute: mm, channelId: MEAL_CHANNEL },
       });
     }

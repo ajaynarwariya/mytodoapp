@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { DoseLog, Medicine, StepState, WeightEntry } from '../lib/health';
+import { addFood, removeFood, type CustomMeal, type FoodEntry, type FoodLog } from '../lib/meals';
 
 export interface Appointment {
   id: string;
@@ -12,14 +13,18 @@ export interface Appointment {
 }
 
 export type MealName = 'breakfast' | 'lunch' | 'dinner';
+export type { CustomMeal, FoodEntry };
 
 export interface HealthState {
   medicines: Medicine[];
   doses: DoseLog;
   appointments: Appointment[];
-  meals: { enabled: boolean; times: Record<MealName, string> };
-  /** dayKey → meal → eaten at */
-  mealLog: Record<string, Partial<Record<MealName, number>>>;
+  /** The usual three meal times, plus your own (snacks, evening tea...). */
+  meals: { enabled: boolean; times: Record<MealName, string>; custom: CustomMeal[] };
+  /** dayKey → meal (a built-in name or your own meal's id) → eaten at */
+  mealLog: Record<string, Record<string, number>>;
+  /** What you ate, by day. */
+  foodLog: FoodLog;
   steps: StepState;
   stepGoal: number;
   standReminder: boolean;
@@ -34,7 +39,11 @@ export interface HealthState {
   saveAppointment: (a: Appointment) => void;
   deleteAppointment: (id: string) => void;
   setMeals: (m: Partial<HealthState['meals']>) => void;
-  markMeal: (day: string, meal: MealName, eaten: boolean) => void;
+  markMeal: (day: string, meal: string, eaten: boolean) => void;
+  setCustomMeals: (custom: CustomMeal[]) => void;
+  /** Log what you ate; also ticks that meal as eaten. */
+  logFood: (day: string, entry: FoodEntry) => void;
+  deleteFood: (day: string, id: string) => void;
   setSteps: (s: StepState) => void;
   setStepGoal: (n: number) => void;
   setStandReminder: (v: boolean) => void;
@@ -55,8 +64,9 @@ export const useHealth = create<HealthState>()(
       medicines: [],
       doses: {},
       appointments: [],
-      meals: { enabled: true, times: { breakfast: '08:30', lunch: '13:30', dinner: '20:30' } },
+      meals: { enabled: true, times: { breakfast: '08:30', lunch: '13:30', dinner: '20:30' }, custom: [] },
       mealLog: {},
+      foodLog: {},
       steps: { daily: {}, lastSensor: null, recent: [] },
       stepGoal: 8000,
       standReminder: true,
@@ -87,6 +97,15 @@ export const useHealth = create<HealthState>()(
       saveAppointment: (a) => set((s) => ({ appointments: upsert(s.appointments, a).sort((x, y) => x.date - y.date) })),
       deleteAppointment: (id) => set((s) => ({ appointments: s.appointments.filter((a) => a.id !== id) })),
       setMeals: (m) => set((s) => ({ meals: { ...s.meals, ...m, times: { ...s.meals.times, ...(m.times ?? {}) } } })),
+      setCustomMeals: (custom) => set((s) => ({ meals: { ...s.meals, custom } })),
+      logFood: (day, entry) =>
+        set((s) => {
+          const foodLog = addFood(s.foodLog, day, entry);
+          if (foodLog === s.foodLog) return s;
+          if (!entry.meal || s.mealLog[day]?.[entry.meal]) return { foodLog };
+          return { foodLog, mealLog: { ...s.mealLog, [day]: { ...(s.mealLog[day] ?? {}), [entry.meal]: entry.at } } };
+        }),
+      deleteFood: (day, id) => set((s) => ({ foodLog: removeFood(s.foodLog, day, id) })),
       markMeal: (day, meal, eaten) =>
         set((s) => {
           const d = { ...(s.mealLog[day] ?? {}) };
@@ -116,6 +135,7 @@ export const useHealth = create<HealthState>()(
         appointments: s.appointments,
         meals: s.meals,
         mealLog: s.mealLog,
+        foodLog: s.foodLog,
         steps: s.steps,
         stepGoal: s.stepGoal,
         standReminder: s.standReminder,
@@ -124,7 +144,11 @@ export const useHealth = create<HealthState>()(
         heightCm: s.heightCm,
         refillAlerted: s.refillAlerted,
       }),
-      merge: (persisted, current) => ({ ...current, ...((persisted ?? {}) as Partial<HealthState>) }),
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<HealthState>;
+        // Saved data from before custom meals has no `custom` list: keep the default (none).
+        return { ...current, ...p, meals: { ...current.meals, ...(p.meals ?? {}), custom: p.meals?.custom ?? [] } };
+      },
     },
   ),
 );

@@ -1,5 +1,5 @@
 // Checks every feature added since version 1.3.0 by using the app like a person would, with pass/fail lines:
-// Money day filter and daily list, Phone Day/Week filter, typed limits and focus lengths, the Today sky,
+// Money day filter and daily list, Meals (what I ate, own meal times), Phone Day/Week filter, typed limits and focus lengths, the Today sky,
 // Health sections, Sleep history, water snooze and the new settings.
 // Run with the web dev server on port 8098:  npx expo start --web --port 8098   then   node e2e/features.js
 // On the web there is no Android usage data, so the Phone checks use made-up screen time (see fakeUsage).
@@ -330,6 +330,76 @@ const disabled = async (loc) => (await loc.getAttribute('aria-disabled')) === 't
       await go(p, '/sleep');
       check('Sleep page: opens', (await text(p)).includes('Sleep'));
       check('Health/Sleep: no page errors', p.errs.length === 0, p.errs.join(' | '));
+      await p.context().close();
+    }
+
+    // ======================= MEALS: what I ate, and my own meal times =======================
+    {
+      // Saved data from before this feature (no own meals, no food list), like the phone has after updating.
+      const oldHealth = {
+        meals: { enabled: true, times: { breakfast: '08:30', lunch: '13:30', dinner: '20:30' } },
+        mealLog: {},
+        foodLog: { '2026-12-02': [{ id: 'y1', at: D('2026-12-02T20:40:00'), meal: 'dinner', text: 'Rice, rajma, salad' }] },
+      };
+      const p = await open(b, { time: '2026-12-03T13:40:00', store: { 'aysa-v1': aysa(), 'aysa-health-v1': oldHealth } });
+      await go(p, '/health');
+      await p.getByRole('tab', { name: 'Meals' }).click();
+      await settle(p, 800);
+      // A ticked box has the tick mark drawn inside it.
+      const lunchTicked = async () => (await p.getByRole('checkbox', { name: 'Lunch eaten' }).locator('svg').count()) === 1;
+      let t = await text(p);
+      check('Meals: opens fine with data saved before this update', t.includes('What did you eat?') && t.includes('Breakfast') && t.includes('Dinner'));
+      check('Meals: earlier days show what you ate (Yesterday)', /YESTERDAY[\s\S]*Rice, rajma, salad/.test(t));
+      check('Meals: Lunch is not ticked before you add anything', !(await lunchTicked()));
+      check('Meals: Add is off until you type something', await disabled(p.getByRole('button', { name: 'Add', exact: true })));
+      check('Meals: at 1:40 PM the Lunch chip is picked for you', (await p.getByRole('button', { name: 'Lunch', exact: true }).first().getAttribute('aria-selected').catch(() => null)) !== 'false');
+      await p.getByLabel('What did you eat').fill('  2 roti,   dal, salad ');
+      await p.getByRole('button', { name: 'Add', exact: true }).click();
+      await settle(p, 600);
+      t = await text(p);
+      check('Meals: what you ate appears under Today, tidied', /TODAY\s*2 roti, dal, salad\s*Lunch · 1:40/.test(t), t.slice(t.indexOf('TODAY'), t.indexOf('TODAY') + 60));
+      check('Meals: the text box is cleared after adding', (await p.getByLabel('What did you eat').inputValue()) === '');
+      check('Meals: adding food ticks that meal', await lunchTicked());
+      await p.getByLabel('What did you eat').fill('Green tea');
+      await p.getByLabel('What did you eat').press('Enter');
+      await settle(p, 600);
+      check('Meals: pressing Enter on the keyboard adds it too', (await text(p)).includes('Green tea'));
+
+      await p.getByRole('button', { name: 'Add a meal time' }).click();
+      await settle(p, 600);
+      await p.getByRole('button', { name: 'Save', exact: true }).click();
+      await settle(p, 400);
+      check('Meals: a meal time needs a name', (await text(p)).includes('Give the meal a name'));
+      await p.getByLabel('Meal name').fill('lunch');
+      await p.getByRole('button', { name: 'Save', exact: true }).click();
+      await settle(p, 400);
+      check('Meals: the same name twice is refused', (await text(p)).includes('You already have lunch'));
+      await p.getByLabel('Meal name').fill('Evening tea');
+      await p.getByRole('button', { name: 'Increase new meal time' }).click();
+      await settle(p, 300);
+      await p.getByRole('button', { name: 'Save', exact: true }).click();
+      await settle(p, 600);
+      t = await text(p);
+      const order = ['Breakfast', 'Lunch', 'Evening tea', 'Dinner'].map((x) => t.lastIndexOf(x));
+      check('Meals: your own meal is added in time order (after Lunch, before Dinner)', order.every((v, i) => i === 0 || v > order[i - 1]), order.join(','));
+      check('Meals: your own meal has its time (5:30 PM)', (await p.getByRole('button', { name: /Evening tea time: 5:30 PM/ }).count()) === 1);
+      check('Meals: your own meal can be ticked', (await p.getByRole('checkbox', { name: 'Evening tea eaten' }).count()) === 1);
+      check('Meals: your own meal can be picked when adding food', (await p.getByText('Evening tea', { exact: true }).count()) >= 2);
+
+      await go(p, '/health');
+      await p.getByRole('tab', { name: 'Meals' }).click();
+      await settle(p, 800);
+      t = await text(p);
+      check('Meals: food and your own meal are still there after reopening', t.includes('2 roti, dal, salad') && t.includes('Evening tea'));
+
+      await p.getByRole('button', { name: 'Delete Green tea' }).click();
+      await settle(p, 400);
+      check('Meals: deleting an entry removes it', !(await text(p)).includes('Green tea'));
+      await p.getByRole('button', { name: 'Remove Evening tea' }).click();
+      await settle(p, 400);
+      check('Meals: removing your own meal takes it off the list', (await p.getByRole('checkbox', { name: 'Evening tea eaten' }).count()) === 0);
+      check('Meals: no page errors', p.errs.length === 0, p.errs.join(' | '));
+      await p.screenshot({ path: path.join(OUT, 'features_meals.png'), fullPage: true });
       await p.context().close();
     }
 

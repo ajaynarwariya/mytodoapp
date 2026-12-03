@@ -6,13 +6,15 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { askNumber } from './NumberPrompt';
 import { ProgressRing } from './ProgressRing';
 import { RichChart } from './RichChart';
-import { Button, Card, Row, SectionTitle, Stepper, T, Toggle } from './ui';
+import { Button, Card, Chips, Row, SectionTitle, Stepper, T, Toggle } from './ui';
 import { AysaSteps } from '../../modules/aysa-usage/steps';
 import { bmi, bmiLabel, daysLeft, dosesToday, weightTrend } from '../lib/health';
 import { refreshSteps } from '../lib/healthSync';
+import { MAX_CUSTOM_MEALS, MAX_FOOD_TEXT, MAX_MEAL_NAME, addCustomMeal, allMeals, earlierDays, mealFor, mealLabel } from '../lib/meals';
+import { periodLabel } from '../lib/money/money';
 import { addDays, aysaDayKey, clockToMinutes, dayKey, formatClock, minutesToClock } from '../lib/schedule';
 import { useAysa } from '../store/useAysa';
-import { useHealth, type MealName } from '../store/useHealth';
+import { useHealth, type FoodEntry } from '../store/useHealth';
 import { radius, space, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { canPick, pickClock } from '../lib/pickers';
@@ -91,12 +93,6 @@ export function MedicineSection() {
 
 // ---------- Meals ----------
 
-const MEALS: { key: MealName; label: string }[] = [
-  { key: 'breakfast', label: 'Breakfast' },
-  { key: 'lunch', label: 'Lunch' },
-  { key: 'dinner', label: 'Dinner' },
-];
-
 const MEAL_TIPS = [
   'Half your plate vegetables, a quarter dal or protein, a quarter roti or rice.',
   'Swap one sugary chai for green tea or plain water today.',
@@ -105,49 +101,208 @@ const MEAL_TIPS = [
   'Add curd or buttermilk to lunch for easier digestion.',
 ];
 
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const dayStart = (key: string) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+};
+
 export function MealsSection() {
   const { c } = useTheme();
   const meals = useHealth((s) => s.meals);
   const mealLog = useHealth((s) => s.mealLog);
+  const foodLog = useHealth((s) => s.foodLog);
   const setMeals = useHealth((s) => s.setMeals);
+  const setCustomMeals = useHealth((s) => s.setCustomMeals);
   const markMeal = useHealth((s) => s.markMeal);
+  const logFood = useHealth((s) => s.logFood);
+  const deleteFood = useHealth((s) => s.deleteFood);
   const day = useToday();
   const today = mealLog[day] ?? {};
-  const tip = MEAL_TIPS[new Date().getDate() % MEAL_TIPS.length];
+  const slots = allMeals(meals.times, meals.custom);
+  const [tip] = useState(() => MEAL_TIPS[new Date().getDate() % MEAL_TIPS.length]);
+  const [food, setFood] = useState('');
+  const [meal, setMeal] = useState<string>(() => mealFor(new Date(), slots) ?? 'other');
+  const [showDays, setShowDays] = useState(3);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newTime, setNewTime] = useState('17:00');
+  const [error, setError] = useState('');
+
+  const eatenToday = foodLog[day] ?? [];
+  const earlier = earlierDays(foodLog, day);
+
+  const addEaten = () => {
+    if (!food.trim()) return;
+    logFood(day, { id: newId(), at: Date.now(), meal: meal === 'other' ? null : meal, text: food });
+    setFood('');
+    setMeal(mealFor(new Date(), slots) ?? 'other');
+  };
+  const saveMealTime = () => {
+    const r = addCustomMeal(meals.custom, newName, newTime, newId());
+    if (!r.ok) return setError(r.error);
+    setCustomMeals(r.list);
+    setAdding(false);
+    setNewName('');
+    setError('');
+  };
+  const setTime = (key: string, time: string) =>
+    slots.find((x) => x.key === key)?.custom
+      ? setCustomMeals(meals.custom.map((m) => (m.id === key ? { ...m, time } : m)))
+      : setMeals({ times: { ...meals.times, [key]: time } });
 
   return (
     <>
+      <SectionTitle>What did you eat?</SectionTitle>
+      <Card style={{ gap: space[3] }}>
+        <TextInput
+          accessibilityLabel="What did you eat"
+          value={food}
+          onChangeText={setFood}
+          onSubmitEditing={addEaten}
+          returnKeyType="done"
+          maxLength={MAX_FOOD_TEXT}
+          placeholder="e.g. 2 roti, dal, salad"
+          placeholderTextColor={c.muted}
+          style={[type.task, styles.input, { color: c.ink, borderColor: c.line }]}
+        />
+        <Chips<string> options={[...slots.map((x) => ({ label: x.label, value: x.key })), { label: 'Other', value: 'other' }]} value={meal} onChange={setMeal} />
+        <Button label="Add" onPress={addEaten} disabled={!food.trim()} />
+        {eatenToday.length ? (
+          <View>
+            <T v="label" color={c.muted} style={{ marginBottom: space[1] }}>
+              TODAY
+            </T>
+            {eatenToday.map((e, i) => (
+              <FoodRow key={e.id} entry={e} label={mealLabel(e.meal, slots)} last={i === eatenToday.length - 1} onDelete={() => deleteFood(day, e.id)} />
+            ))}
+          </View>
+        ) : (
+          <T v="caption" color={c.muted}>
+            Nothing written down today yet. Adding food also ticks that meal below.
+          </T>
+        )}
+      </Card>
+
+      {earlier.length ? (
+        <>
+          <SectionTitle>Earlier</SectionTitle>
+          <Card style={{ gap: space[3] }}>
+            {earlier.slice(0, showDays).map((d) => (
+              <View key={d}>
+                <T v="label" color={c.muted} style={{ marginBottom: space[1] }}>
+                  {periodLabel('day', dayStart(d), dayStart(d) + 86_400_000).toUpperCase()}
+                </T>
+                {foodLog[d].map((e, i) => (
+                  <FoodRow key={e.id} entry={e} label={mealLabel(e.meal, slots)} last={i === foodLog[d].length - 1} onDelete={() => deleteFood(d, e.id)} />
+                ))}
+              </View>
+            ))}
+            {earlier.length > showDays ? (
+              <Button kind="text" label={`Show more days (${earlier.length - showDays})`} onPress={() => setShowDays(showDays + 7)} />
+            ) : null}
+          </Card>
+        </>
+      ) : null}
+
+      <SectionTitle>Meal times</SectionTitle>
       <Card style={{ paddingVertical: 0 }}>
-        {MEALS.map((m, i) => {
+        {slots.map((m, i) => {
           const eaten = !!today[m.key];
           return (
-            <View key={m.key} style={[styles.row, i < MEALS.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.line }]}>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: eaten }}
-                accessibilityLabel={`${m.label} eaten`}
-                onPress={() => markMeal(day, m.key, !eaten)}
-                hitSlop={10}
-                style={[styles.check, { borderColor: eaten ? c.brand : c.muted, backgroundColor: eaten ? c.brand : 'transparent' }]}
-              >
-                {eaten ? <Check color={c.onBrand} size={16} strokeWidth={3} /> : null}
-              </Pressable>
-              <T v="task" style={{ flex: 1 }}>
-                {m.label}
-              </T>
-              <Stepper
-                label={`${m.label} time`}
-                value={formatClock(meals.times[m.key])}
-                onMinus={() => setMeals({ times: { ...meals.times, [m.key]: minutesToClock(clockToMinutes(meals.times[m.key]) - 30) } })}
-                onPlus={() => setMeals({ times: { ...meals.times, [m.key]: minutesToClock(clockToMinutes(meals.times[m.key]) + 30) } })}
-                onPressValue={
-                  canPick ? () => pickClock(meals.times[m.key], `${m.label} time`).then((t) => t && setMeals({ times: { ...meals.times, [m.key]: t } })) : undefined
-                }
-              />
+            <View key={m.key} style={[styles.mealRow, i < slots.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.line }]}>
+              <View style={styles.inline}>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: eaten }}
+                  accessibilityLabel={`${m.label} eaten`}
+                  onPress={() => markMeal(day, m.key, !eaten)}
+                  hitSlop={10}
+                  style={[styles.check, { borderColor: eaten ? c.brand : c.muted, backgroundColor: eaten ? c.brand : 'transparent' }]}
+                >
+                  {eaten ? <Check color={c.onBrand} size={16} strokeWidth={3} /> : null}
+                </Pressable>
+                <T v="task" style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
+                  {m.label}
+                </T>
+                {m.custom ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${m.label}`}
+                    hitSlop={8}
+                    onPress={() => setCustomMeals(meals.custom.filter((x) => x.id !== m.key))}
+                    style={styles.iconBtn}
+                  >
+                    <Trash2 color={c.muted} size={18} strokeWidth={1.75} />
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={styles.mealTime}>
+                <Stepper
+                  label={`${m.label} time`}
+                  value={formatClock(m.time)}
+                  onMinus={() => setTime(m.key, minutesToClock(clockToMinutes(m.time) - 30))}
+                  onPlus={() => setTime(m.key, minutesToClock(clockToMinutes(m.time) + 30))}
+                  onPressValue={canPick ? () => pickClock(m.time, `${m.label} time`).then((t) => t && setTime(m.key, t)) : undefined}
+                />
+              </View>
             </View>
           );
         })}
       </Card>
+      {adding ? (
+        <Card style={{ gap: space[3] }}>
+          <T v="task">Add a meal time</T>
+          <TextInput
+            accessibilityLabel="Meal name"
+            value={newName}
+            onChangeText={(t) => {
+              setNewName(t);
+              setError('');
+            }}
+            autoFocus
+            maxLength={MAX_MEAL_NAME}
+            placeholder="e.g. Evening tea, Morning snack"
+            placeholderTextColor={c.muted}
+            style={[type.task, styles.input, { color: c.ink, borderColor: c.line }]}
+          />
+          <View style={styles.inline}>
+            <T v="body" style={{ flex: 1 }}>
+              Time
+            </T>
+            <Stepper
+              label="new meal time"
+              value={formatClock(newTime)}
+              onMinus={() => setNewTime(minutesToClock(clockToMinutes(newTime) - 30))}
+              onPlus={() => setNewTime(minutesToClock(clockToMinutes(newTime) + 30))}
+              onPressValue={canPick ? () => pickClock(newTime, 'Meal time').then((t) => t && setNewTime(t)) : undefined}
+            />
+          </View>
+          {error ? (
+            <T v="caption" color={c.danger}>
+              {error}
+            </T>
+          ) : null}
+          <View style={styles.inline}>
+            <View style={{ flex: 1 }}>
+              <Button
+                kind="outline"
+                label="Cancel"
+                onPress={() => {
+                  setAdding(false);
+                  setError('');
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button label="Save" onPress={saveMealTime} />
+            </View>
+          </View>
+        </Card>
+      ) : meals.custom.length < MAX_CUSTOM_MEALS ? (
+        <Button kind="outline" label="Add a meal time" icon={<Plus color={c.brand} size={18} strokeWidth={2} />} onPress={() => setAdding(true)} />
+      ) : null}
       <Card>
         <Row title="Meal reminders" hint="A nudge at each meal time" right={<Toggle label="Meal reminders" value={meals.enabled} onChange={(enabled) => setMeals({ enabled })} />} last />
       </Card>
@@ -157,6 +312,23 @@ export function MealsSection() {
         </T>
       </Card>
     </>
+  );
+}
+
+function FoodRow({ entry, label, last, onDelete }: { entry: FoodEntry; label: string; last: boolean; onDelete: () => void }) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.food, !last && { borderBottomWidth: 1, borderBottomColor: c.line }]}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <T v="body">{entry.text}</T>
+        <T v="caption" color={c.muted}>
+          {label} · {timeOf(entry.at)}
+        </T>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${entry.text}`} hitSlop={8} onPress={onDelete} style={styles.iconBtn}>
+        <Trash2 color={c.muted} size={18} strokeWidth={1.75} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -412,6 +584,10 @@ const styles = StyleSheet.create({
   empty: { flexDirection: 'row', gap: space[3], alignItems: 'flex-start' },
   check: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderRadius: radius.md, padding: space[3] },
+  food: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2] },
+  iconBtn: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
+  mealRow: { gap: space[2], paddingVertical: space[3] },
+  mealTime: { alignItems: 'flex-end' },
   chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space[1] },
   barCol: { flex: 1, alignItems: 'center', gap: space[1] },
   track: { width: 20, height: 100, borderRadius: radius.sm, justifyContent: 'flex-end', overflow: 'hidden' },
