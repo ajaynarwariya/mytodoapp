@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestStreak, currentStreak, keptWindow, screenMinutes, taskReminderTime, tasksForToday, upcomingTasks, type Task } from './plan.ts';
+import { bestStreak, currentStreak, keptWindow, guessEmoji, screenMinutes, taskEmoji, taskReminderTime, tasksForToday, upcomingTasks, type Task } from './plan.ts';
 import type { ScreenEvent } from './phone.ts';
 
 let n = 0;
@@ -49,4 +49,17 @@ test('task reminder time uses the due day, or today when undated', () => {
   assert.equal(taskReminderTime({ ...base, due: null, remindAt: '09:00' }, '2026-12-03')?.toString(), new Date(2026, 11, 3, 9, 0).toString());
   assert.equal(taskReminderTime({ ...base, due: '2026-12-05', remindAt: null }, '2026-12-03'), null);
   assert.equal(taskReminderTime({ ...base, due: '2026-12-05', remindAt: '09:00', done: true }, '2026-12-03'), null);
+});
+
+test('task emoji: chosen, guessed from the title, or by area', () => {
+  assert.equal(taskEmoji({ title: 'Pay electricity bill', area: 'personal' }), '💡');
+  assert.equal(taskEmoji({ title: 'Call the bank', area: 'work' }), '📞');
+  assert.equal(taskEmoji({ title: 'Buy groceries', area: 'personal' }), '🛒');
+  assert.equal(taskEmoji({ title: 'Morning walk', area: 'personal' }), '🏋️');
+  assert.equal(taskEmoji({ title: 'Something', area: 'work' }), '💼');
+  assert.equal(taskEmoji({ title: 'Something', area: 'personal' }), '📝');
+  assert.equal(taskEmoji({ title: 'Call mom', area: 'personal', emoji: '🎉' }), '🎉');
+  assert.equal(guessEmoji('Book train tickets'), '✈️');
+  assert.equal(guessEmoji('Read a book'), '📚');
+  assert.equal(guessEmoji('Cardio session'), null); // "car" inside a word does not count
 });

@@ -18,6 +18,48 @@ export interface Task {
   remindAt?: string | null;
   /** How to remind: a notification, or ringing like a call. */
   remindHow?: 'notify' | 'alarm';
+  /** Chosen emoji; when missing one is picked from the title. */
+  emoji?: string | null;
+}
+
+/** Emojis offered when adding a task. */
+export const TASK_EMOJIS = ['📝', '💼', '📞', '📧', '💡', '💰', '🛒', '🏋️', '🧘', '📚', '🧹', '🍳', '💊', '🩺', '🚗', '✈️', '🎂', '🎁', '🎉', '👨‍👩‍👧', '🐶', '🌱', '🔧', '💻', '📅'];
+
+// Words in a title -> emoji, checked in order (first match wins).
+const GUESSES: [RegExp, string][] = [
+  [/\b(call|phone|ring)\b/i, '📞'],
+  [/\b(mail|email|e-mail|reply)\b/i, '📧'],
+  [/\b(electric|electricity|light bill|power)\b/i, '💡'],
+  [/\b(pay|bill|rent|emi|bank|tax|invoice|loan|money|recharge)\b/i, '💰'],
+  [/\b(buy|shop|shopping|grocery|groceries|order|market)\b/i, '🛒'],
+  [/\b(gym|workout|exercise|run|running|walk|jog|cycle|cycling)\b/i, '🏋️'],
+  [/\b(yoga|meditate|meditation|breathe)\b/i, '🧘'],
+  [/\b(flight|flights|trip|travel|ticket|tickets|train|hotel|bus)\b/i, '✈️'],
+  [/\b(read|study|book|books|exam|learn|course|homework)\b/i, '📚'],
+  [/\b(clean|wash|laundry|tidy|dishes)\b/i, '🧹'],
+  [/\b(cook|dinner|lunch|breakfast|meal)\b/i, '🍳'],
+  [/\b(medicine|tablet|pill|pharmacy)\b/i, '💊'],
+  [/\b(doctor|dentist|hospital|clinic|checkup|test report)\b/i, '🩺'],
+  [/\b(car|bike|service|petrol|fuel|drive)\b/i, '🚗'],
+  [/\b(birthday|bday)\b/i, '🎂'],
+  [/\b(party|celebrate|celebration|wedding|anniversary)\b/i, '🎉'],
+  [/\b(mom|mum|dad|family|parents|kids|son|daughter|wife|husband)\b/i, '👨‍👩‍👧'],
+  [/\b(dog|cat|pet|vet)\b/i, '🐶'],
+  [/\b(plant|garden|water the)\b/i, '🌱'],
+  [/\b(fix|repair|plumber|electrician)\b/i, '🔧'],
+  [/\b(code|deploy|laptop|computer|update|meeting|presentation|report|deck)\b/i, '💻'],
+  [/\b(appointment|schedule|plan)\b/i, '📅'],
+];
+
+/** An emoji that fits the words in a title, if any. */
+export function guessEmoji(title: string): string | null {
+  for (const [re, e] of GUESSES) if (re.test(title)) return e;
+  return null;
+}
+
+/** The task's emoji: the one chosen, or a guess from the title, else by area. */
+export function taskEmoji(t: Pick<Task, 'title' | 'area' | 'emoji'>): string {
+  return t.emoji || guessEmoji(t.title) || (t.area === 'work' ? '💼' : '📝');
 }
 
 /** When the task's reminder should go off, or null (no reminder, done, or no time). Undated tasks use today. */

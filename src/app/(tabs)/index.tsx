@@ -22,7 +22,7 @@ import { glassesToday } from '../../lib/water';
 import { useAysa } from '../../store/useAysa';
 import { useBlock } from '../../store/useBlock';
 import { usePlan } from '../../store/usePlan';
-import { tasksForToday } from '../../lib/plan';
+import { taskEmoji, tasksForToday } from '../../lib/plan';
 import { useMoney } from '../../store/useMoney';
 import { space } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
@@ -190,8 +190,8 @@ export default function Today() {
           ) : (
             openTasks.slice(0, 3).map((t) => (
               <T key={t.id} v="body" numberOfLines={1}>
-                {t.priority === 'high' ? '● ' : '○ '}
-                {t.title}
+                {taskEmoji(t)} {t.title}
+                {t.priority === 'high' ? ' · High' : ''}
               </T>
             ))
           )}
